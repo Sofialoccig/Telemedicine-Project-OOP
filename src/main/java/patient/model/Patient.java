@@ -25,12 +25,12 @@ public final class Patient {
     public Patient(String username) {
 
         if (username == null || username.isBlank()
-                || username.contains("|")
-                || username.chars().anyMatch(Character::isWhitespace)) {
+                || username.contains("|"))
+                 {
             throw new IllegalArgumentException("Invalid username");
         }
 
-        this.username = username;
+        this.username=username.trim();
     }
 
     /**
@@ -50,7 +50,7 @@ public final class Patient {
      *
      * @param obj object to compare with this patient
      * @return true if both objects represent the same patient,
-     *         false otherwise
+     *         if the obj is a patient it is saved as other and returns false
      */
     @Override
     public boolean equals(Object obj) {
@@ -81,7 +81,6 @@ public final class Patient {
 
     /**
      * Returns a textual representation of the patient.
-     *
      * @return patient username
      */
     @Override
