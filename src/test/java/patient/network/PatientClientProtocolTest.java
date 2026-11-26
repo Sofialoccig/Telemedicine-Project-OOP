@@ -1,7 +1,7 @@
 package patient.network;
 
 import org.junit.jupiter.api.Test;
-import patient.symptoms.Symptoms;
+import patient.model.symptoms.Symptoms;
 
 import java.io.BufferedReader;
 import java.io.IOException;

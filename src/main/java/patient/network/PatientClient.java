@@ -1,41 +1,50 @@
 package patient.network;
 
-import patient.symptoms.Symptoms;
+import patient.model.Patient;
+import patient.model.symptoms.Symptoms;
 
-import java.io.IOException;
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
-import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
+import java.util.StringJoiner;
 
-//This is for communication with the hospital through the network
+/**
+ * Manages network communication between the patient application
+ * and the hospital server.
+ *
+ * Uses a TCP connection and a text-based application protocol
+ * encoded in UTF-8.
+ *
+ * Supports patient authentication, symptom reporting,
+ * physiological signal transmission and disconnection.
+ */
 public class PatientClient {
 
     private Socket socket;
     private PrintWriter printWriter;
     private BufferedReader bufferedReader;
+
+    private static final int READ_TIMEOUT = 10000;
+    private static final String SIGNAL_TYPES = "ECG,EMG";
+
     /**
-     * Connects the patient client to the hospital server. It creates the socket with the given
-     * IP and port, sets a read timeout of 10 seconds and creates the streams used to send and
-     * receive text with the server.
+     * Establishes a TCP connection with the hospital server.
      *
-     * Steps followed by the method:
-     * 1. Creates the socket to the server.
-     * 2. Sets the read timeout to 10 seconds.
-     * 3. Creates the writer to send text to the server (with automatic flush).
-     * 4. Creates the reader to receive text from the server.
-     * 5. Prints a message when the connection is established.
-     *
-     * @param ip   IP address of the server
-     * @param port port of the server
-     * @throws PatientClientException if the connection to the server cannot be established
+     * @param ip server IP address
+     * @param port server port
+     * @throws PatientClientException if the connection fails
      */
-    public void connect(String ip, int port) throws PatientClientException {
+    public void connect(String ip, int port)
+            throws PatientClientException {
+
         try {
             socket = new Socket(ip, port);
-            socket.setSoTimeout(10000);
+            socket.setSoTimeout(READ_TIMEOUT);
 
             printWriter = new PrintWriter(
                     new OutputStreamWriter(
@@ -51,55 +60,300 @@ public class PatientClient {
 
         } catch (IOException ex) {
             throw new PatientClientException(
-                    "Could not connect to the server at " + ip + ":" + port, ex);
+                    "Could not connect to the server at "
+                            + ip + ":" + port, ex);
         }
     }
 
     /**
-     * Sends the symptoms of a patient to the server. It converts the symptoms into a protocol
-     * message, sends it and checks the answer of the server.
+     * Registers a patient using a Patient object.
      *
-     * Steps followed by the method:
-     * 1. Checks that the symptoms are not null.
-     * 2. Builds the protocol message with the symptoms and the name of the patient.
-     * 3. Sends the message to the server and gets the answer.
-     * 4. Checks that the answer is SYMPTOMS_OK.
-     *
-     * @param symptoms    symptoms of the patient
-     * @param patientName name of the patient
-     * @return true if the server confirms that the symptoms have been received (SYMPTOMS_OK), false otherwise
-     * @throws PatientClientException if there is an error communicating with the server
-     * @throws IllegalArgumentException if the symptoms are null
+     * @param patient patient to register
+     * @param password patient password
+     * @return true if registration succeeds
+     * @throws PatientClientException if communication fails
      */
-    // Send patient symptoms to the hospital
-    public boolean sendSymptoms(Symptoms symptoms, String patientName) throws PatientClientException {
+    public boolean register(Patient patient, String password)
+            throws PatientClientException {
+
+        Objects.requireNonNull(patient, "Patient cannot be null");
+
+        return register(patient.getUsername(), password);
+    }
+
+    /**
+     * Registers a patient using a username and password.
+     *
+     * @param username patient username
+     * @param password patient password
+     * @return true if registration succeeds
+     * @throws PatientClientException if communication fails
+     */
+    public boolean register(String username, String password)
+            throws PatientClientException {
+
+        String message = "REGISTER|" + username + "|" + password;
+
+        return "REGISTER_OK".equals(sendRequest(message));
+    }
+
+    /**
+     * Authenticates a patient using a Patient object.
+     *
+     * @param patient patient to authenticate
+     * @param password patient password
+     * @return true if authentication succeeds
+     * @throws PatientClientException if communication fails
+     */
+    public boolean login(Patient patient, String password)
+            throws PatientClientException {
+
+        Objects.requireNonNull(patient, "Patient cannot be null");
+
+        return login(patient.getUsername(), password);
+    }
+
+    /**
+     * Authenticates a patient using a username and password.
+     *
+     * @param username patient username
+     * @param password patient password
+     * @return true if authentication succeeds
+     * @throws PatientClientException if communication fails
+     */
+    public boolean login(String username, String password)
+            throws PatientClientException {
+
+        String message = "LOGIN|" + username + "|" + password;
+
+        return "LOGIN_OK".equals(sendRequest(message));
+    }
+
+    /**
+     * Sends a symptom report associated with a Patient object.
+     *
+     * @param symptoms reported symptoms
+     * @param patient patient reporting the symptoms
+     * @return true if the server accepts the report
+     * @throws PatientClientException if communication fails
+     */
+    public boolean sendSymptoms(Symptoms symptoms, Patient patient)
+            throws PatientClientException {
+
+        Objects.requireNonNull(patient, "Patient cannot be null");
+
+        return sendSymptoms(symptoms, patient.getUsername());
+    }
+
+    /**
+     * Sends a symptom report associated with a patient username.
+     *
+     * @param symptoms reported symptoms
+     * @param patientName patient username
+     * @return true if the server accepts the report
+     * @throws IllegalArgumentException if symptoms are null
+     * @throws PatientClientException if communication fails
+     */
+    public boolean sendSymptoms(Symptoms symptoms, String patientName)
+            throws PatientClientException {
 
         if (symptoms == null) {
-            throw new IllegalArgumentException("Symptoms cannot be null");
+            throw new IllegalArgumentException(
+                    "Symptoms cannot be null");
         }
 
-        String message = symptoms.toProtocolMessage(patientName);
+        String message = buildSymptomsMessage(
+                symptoms, patientName);
 
-        String response = sendRequest(message);
-
-        return "SYMPTOMS_OK".equals(response);
+        return "SYMPTOMS_OK".equals(sendRequest(message));
     }
+
     /**
-     * Sends a request to the server and waits for its answer.
+     * Converts a symptom report into the application protocol format.
      *
-     * Steps followed by the method:
-     * 1. Sends the request to the server.
-     * 2. Checks that the request has been sent without errors.
-     * 3. Reads the answer of the server.
-     * 4. Checks that the server has not disconnected.
-     * 5. Returns the answer.
+     * Keeps protocol serialization separate from the domain model.
      *
-     * @param request message to send to the server
-     * @return the answer of the server (one line of text)
-     * @throws PatientClientException if the request cannot be sent, the answer cannot be read
-     *                                or the server has disconnected
+     * @param symptoms reported symptoms
+     * @param patientName patient username
+     * @return formatted protocol message
      */
-    private String sendRequest(String request) throws PatientClientException {
+    private String buildSymptomsMessage(
+            Symptoms symptoms, String patientName) {
+
+        return "SYMPTOMS|" + patientName
+                + "|daytimeSleepiness="
+                + symptoms.isDaytimeSleepiness()
+                + "|morningHeadache="
+                + symptoms.isMorningHeadache()
+                + "|nighttimeAwakenings="
+                + symptoms.isNighttimeAwakenings()
+                + "|nonRestorativeSleep="
+                + symptoms.isNonRestorativeSleep();
+    }
+
+    /**
+     * Requests the start of physiological signal acquisition.
+     *
+     * @param patient patient starting the acquisition
+     * @return server response
+     * @throws PatientClientException if communication fails
+     */
+    public String sendSignalStart(Patient patient)
+            throws PatientClientException {
+
+        Objects.requireNonNull(patient, "Patient cannot be null");
+
+        return sendSignalStart(patient.getUsername());
+    }
+
+    /**
+     * Requests the start of ECG and EMG acquisition.
+     *
+     * @param patientName patient username
+     * @return server response
+     * @throws PatientClientException if communication fails
+     */
+    public String sendSignalStart(String patientName)
+            throws PatientClientException {
+
+        return sendRequest(
+                "SIGNAL_START|" + patientName + "|" + SIGNAL_TYPES);
+    }
+
+    /**
+     * Sends physiological signals associated with a Patient object.
+     *
+     * @param patient patient associated with the signals
+     * @param ecg ECG samples
+     * @param emg EMG samples
+     * @throws PatientClientException if transmission fails
+     */
+    public void sendSignals(
+            Patient patient, double[] ecg, double[] emg)
+            throws PatientClientException {
+
+        Objects.requireNonNull(patient, "Patient cannot be null");
+
+        sendSignals(patient.getUsername(), ecg, emg);
+    }
+
+    /**
+     * Sends ECG and EMG samples as separate protocol messages.
+     *
+     * SIGNAL_DATA messages do not require individual acknowledgements.
+     *
+     * @param patientName patient username
+     * @param ecg ECG samples
+     * @param emg EMG samples
+     * @throws PatientClientException if transmission fails
+     */
+    public void sendSignals(
+            String patientName, double[] ecg, double[] emg)
+            throws PatientClientException {
+
+        String ecgData = serializeSamples(ecg);
+        String emgData = serializeSamples(emg);
+
+        printWriter.println(
+                "SIGNAL_DATA|" + patientName + "|ECG|" + ecgData);
+
+        printWriter.println(
+                "SIGNAL_DATA|" + patientName + "|EMG|" + emgData);
+
+        if (printWriter.checkError()) {
+            throw new PatientClientException(
+                    "Error sending signal data",
+                    new IOException("Error writing to socket"));
+        }
+    }
+
+    /**
+     * Converts an array of physiological samples into
+     * a comma-separated string.
+     *
+     * @param samples physiological signal samples
+     * @return serialized samples
+     */
+    private String serializeSamples(double[] samples) {
+
+        Objects.requireNonNull(samples, "Samples cannot be null");
+
+        StringJoiner joiner = new StringJoiner(",");
+
+        for (double sample : samples) {
+            joiner.add(Double.toString(sample));
+        }
+
+        return joiner.toString();
+    }
+
+    /**
+     * Notifies the server that a patient's acquisition has finished.
+     *
+     * @param patient patient associated with the acquisition
+     * @return server response
+     * @throws PatientClientException if communication fails
+     */
+    public String sendSignalEnd(Patient patient)
+            throws PatientClientException {
+
+        Objects.requireNonNull(patient, "Patient cannot be null");
+
+        return sendSignalEnd(patient.getUsername());
+    }
+
+    /**
+     * Notifies the server of normal acquisition termination.
+     *
+     * @param patientName patient username
+     * @return server response
+     * @throws PatientClientException if communication fails
+     */
+    public String sendSignalEnd(String patientName)
+            throws PatientClientException {
+
+        return sendRequest(
+                "SIGNAL_END|" + patientName + "|" + SIGNAL_TYPES);
+    }
+
+    /**
+     * Notifies the server that a patient's acquisition was interrupted.
+     *
+     * @param patient patient associated with the acquisition
+     * @return server response
+     * @throws PatientClientException if communication fails
+     */
+    public String sendSignalEndError(Patient patient)
+            throws PatientClientException {
+
+        Objects.requireNonNull(patient, "Patient cannot be null");
+
+        return sendSignalEndError(patient.getUsername());
+    }
+
+    /**
+     * Notifies the server of an acquisition error.
+     *
+     * @param patientName patient username
+     * @return server response
+     * @throws PatientClientException if communication fails
+     */
+    public String sendSignalEndError(String patientName)
+            throws PatientClientException {
+
+        return sendRequest(
+                "SIGNAL_END_ERROR|" + patientName + "|" + SIGNAL_TYPES);
+    }
+
+    /**
+     * Sends a protocol request and waits for the server response.
+     *
+     * @param request protocol message
+     * @return server response
+     * @throws PatientClientException if communication fails
+     */
+    private String sendRequest(String request)
+            throws PatientClientException {
 
         try {
             printWriter.println(request);
@@ -108,8 +362,7 @@ public class PatientClient {
                 throw new IOException("Error sending request");
             }
 
-            String response = bufferedReader.readLine(); //Receives answer from the server, If the server confirms that the
-            // symptoms were successfully stored by returning "SYMPTOMS_OK", sendSymptoms() will return true.
+            String response = bufferedReader.readLine();
 
             if (response == null) {
                 throw new IOException("Server disconnected");
@@ -119,161 +372,37 @@ public class PatientClient {
 
         } catch (IOException ex) {
             throw new PatientClientException(
-                    "Communication error", ex
-            );
+                    "Communication error", ex);
         }
     }
 
     /**
-     * Sends the ECG and EMG signals of a patient to the server. Each signal is converted into
-     * a text with the values separated by commas and sent in a separate message.
+     * Disconnects the client associated with a Patient object.
      *
-     * Steps followed by the method:
-     * 1. Converts the ECG values into a text separated by commas.
-     * 2. Converts the EMG values into a text separated by commas.
-     * 3. Sends a SIGNAL_DATA message for the ECG and another one for the EMG.
-     * 4. Checks that the messages have been sent without errors.
-     *
-     * @param patientName name of the patient
-     * @param ecg         values of the ECG signal
-     * @param emg         values of the EMG signal
-     * @throws PatientClientException if there is an error sending the signal data to the server
+     * @param patient authenticated patient, or null if not authenticated
+     * @throws PatientClientException if disconnection fails
      */
-    public void sendSignals(String patientName, double[] ecg, double[] emg) throws PatientClientException{
-        // Convert ECG to a text divided by comas
-        StringBuilder ecgStr = new StringBuilder();
-        for (int i = 0; i < ecg.length; i++) {
-            ecgStr.append(ecg[i]);
-            if (i < ecg.length - 1) ecgStr.append(",");
-        }
-
-        // Convert EMG to a text divided by comas
-        StringBuilder emgStr = new StringBuilder();
-        for (int i = 0; i < emg.length; i++) {
-            emgStr.append(emg[i]);
-            if (i < emg.length - 1) emgStr.append(",");
-        }
-
-        // Send ECG and EMG as separate data messages
-        printWriter.println("SIGNAL_DATA|" + patientName + "|ECG|" + ecgStr);
-        printWriter.println("SIGNAL_DATA|" + patientName + "|EMG|" + emgStr);
-
-        if (printWriter.checkError()) {
-            throw new PatientClientException(
-                    "Error sending signal data",
-                    new IOException("Error writing to socket")
-            );
-        }
-
-    }
-    /**
-     * Tells the server that the patient is going to start sending signals. The message
-     * indicates the name of the patient and the signals that will be sent (ECG and EMG).
-     *
-     * @param patientName name of the patient
-     * @return the answer of the server
-     * @throws PatientClientException if there is an error communicating with the server
-     */
-    public String sendSignalStart(String patientName)
+    public void disconnectPatient(Patient patient)
             throws PatientClientException {
 
-        return sendRequest("SIGNAL_START|" + patientName + "|ECG,EMG");
+        disconnect(patient == null ? null : patient.getUsername());
     }
+
     /**
-     * Tells the server that the patient has finished sending signals. The message indicates
-     * the name of the patient and the signals that were sent (ECG and EMG).
+     * Notifies the server of disconnection and closes the socket.
      *
-     * @param patientName name of the patient
-     * @return the answer of the server
-     * @throws PatientClientException if there is an error communicating with the server
+     * @param username authenticated username, or null if not authenticated
+     * @throws PatientClientException if disconnection fails
      */
-    public String sendSignalEnd(String patientName)
+    public void disconnect(String username)
             throws PatientClientException {
-
-        return sendRequest("SIGNAL_END|" + patientName + "|ECG,EMG");
-    }
-    /**
-     * Tells the server that the sending of signals of the patient has finished because of an
-     * error. The message indicates the name of the patient and the signals that were being
-     * sent (ECG and EMG).
-     *
-     * @param patientName name of the patient
-     * @return the answer of the server
-     * @throws PatientClientException if there is an error communicating with the server
-     */
-    public String sendSignalEndError(String patientName)
-            throws PatientClientException {
-
-        return sendRequest("SIGNAL_END_ERROR|" + patientName + "|ECG,EMG");
-    }
-
-    /**
-     * Registers a new user in the server. It sends the username and the password and checks
-     * the answer of the server.
-     *
-     * Steps followed by the method:
-     * 1. Builds the protocol message with the username and the password.
-     * 2. Sends the message to the server and gets the answer.
-     * 3. Checks that the answer is REGISTER_OK.
-     *
-     * @param username username of the new user
-     * @param password password of the new user
-     * @return true if the server confirms the registration (REGISTER_OK), false otherwise
-     * @throws PatientClientException if there is an error communicating with the server
-     */
-    public boolean register(String username, String password) throws PatientClientException {
-
-        String message = "REGISTER|" + username + "|" + password;
-
-        String response = sendRequest(message);
-
-        return "REGISTER_OK".equals(response);
-    }
-    /**
-     * Logs a user in the server. It sends the username and the password and checks the
-     * answer of the server.
-     *
-     * Steps followed by the method:
-     * 1. Builds the protocol message with the username and the password.
-     * 2. Sends the message to the server and gets the answer.
-     * 3. Checks that the answer is LOGIN_OK.
-     *
-     * @param username username of the user
-     * @param password password of the user
-     * @return true if the server accepts the credentials (LOGIN_OK), false otherwise
-     * @throws PatientClientException if there is an error communicating with the server
-     */
-    public boolean login(String username, String password) throws PatientClientException {
-
-        String message = "LOGIN|" + username + "|" + password;
-
-        String response = sendRequest(message);
-
-        return "LOGIN_OK".equals(response);
-    }
-
-    /**
-     * Disconnects the client from the hospital server. It tells the server that the client is
-     * leaving and then closes the socket.
-     *
-     * Steps followed by the method:
-     * 1. Checks that the socket exists and is not already closed.
-     * 2. Sends the DISCONNECT message to the server, with the username if it is given.
-     * 3. Closes the socket.
-     * 4. Prints a message when the client is disconnected.
-     *
-     * @param username username of the user that is disconnecting, or null if there is no user logged in
-     * @throws PatientClientException if there is an error closing the connection
-     */
-    public void disconnect(String username) throws PatientClientException {
 
         try {
             if (socket != null && !socket.isClosed()) {
 
                 if (username != null) {
                     printWriter.println("DISCONNECT|" + username);
-                }
-                else{
+                } else {
                     printWriter.println("DISCONNECT");
                 }
 
@@ -283,7 +412,8 @@ public class PatientClient {
             System.out.println("Disconnected from hospital server");
 
         } catch (IOException ex) {
-            throw new PatientClientException("Error closing the connection", ex);
+            throw new PatientClientException(
+                    "Error closing the connection", ex);
         }
     }
 }

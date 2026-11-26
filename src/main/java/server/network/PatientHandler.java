@@ -1,4 +1,3 @@
-
 package server.network;
 
 import java.io.*;
@@ -7,48 +6,66 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.EnumSet;
+import java.util.Objects;
 
+import patient.model.Patient;
+import patient.model.symptoms.Symptoms;
+import patient.model.symptoms.SymptomType;
 import server.database.DatabaseManager;
 import server.HospitalServer;
 import server.storage.PhysiologicalFileManager;
 
 /**
  * Manages communication with an individual patient.
- * Each patient connection is handled by an independent thread.
+ *
+ * Each patient connection is handled by an independent
+ * thread, allowing multiple patients to communicate
+ * with the hospital server simultaneously.
  */
 public class PatientHandler implements Runnable {
 
+    private static final int NO_ID = -1;
+    private static final String SIGNAL_TYPES = "ECG,EMG";
+
     private final Socket patientSocket;
-    private String patientUsername = "Unknown";
 
-    private int sessionId = -1;
-    private int acquisitionId = -1;
+    private Patient currentPatient;
 
-    private boolean receivingSignals = false;
-    private boolean signalError = false;
-    private String signalFileName = null;
+    private int sessionId = NO_ID;
+    private int acquisitionId = NO_ID;
 
+    private boolean receivingSignals;
+    private boolean signalError;
+
+    private String signalFileName;
+
+    /**
+     * Creates a handler for an individual patient connection.
+     *
+     * @param patientSocket socket assigned to the patient
+     */
     public PatientHandler(Socket patientSocket) {
-        this.patientSocket = patientSocket;
+        this.patientSocket = Objects.requireNonNull(patientSocket);
     }
 
     /**
-     * Processes patient messages according to the application protocol.
-     * Handles registration, login, symptoms, physiological signals
-     * and disconnection.
+     * Reads incoming UTF-8 protocol messages and processes
+     * them until the patient disconnects.
+     *
+     * Active acquisitions and sessions are closed when
+     * the connection terminates.
      */
     @Override
     public void run() {
 
-        String threadName = Thread.currentThread().getName();
-
-        System.out.println("[" + threadName + "] Patient Handler initiated.");
-
         try (Socket socket = patientSocket;
+
              BufferedReader input = new BufferedReader(
                      new InputStreamReader(
                              socket.getInputStream(),
                              StandardCharsets.UTF_8));
+
              PrintWriter output = new PrintWriter(
                      new OutputStreamWriter(
                              socket.getOutputStream(),
@@ -56,480 +73,518 @@ public class PatientHandler implements Runnable {
 
             String message;
 
-            // Keep reading messages until the patient disconnects
             while ((message = input.readLine()) != null) {
 
-                // REGISTER
-                if (message.startsWith("REGISTER|")) {
-
-                    String[] parts = message.split("\\|");
-
-                    if (parts.length == 3) {
-
-                        String username = parts[1];
-                        String password = parts[2];
-
-                        if (!validCredentials(username, password)) {
-                            output.println("REGISTER_ERROR");
-                            continue;
-                        }
-
-                        try {
-                            DatabaseManager.registerPatient(username, password);
-                            output.println("REGISTER_OK");
-
-                        } catch (SQLException e) {
-                            output.println("REGISTER_ERROR");
-                        }
-
-                    } else {
-                        output.println("REGISTER_ERROR");
-                    }
-                }
-
-                // LOGIN
-                else if (message.startsWith("LOGIN|")) {
-
-                    String[] parts = message.split("\\|");
-
-                    if (parts.length == 3 && sessionId == -1) {
-
-                        String username = parts[1];
-                        String password = parts[2];
-
-                        if (!validCredentials(username, password)) {
-                            output.println("LOGIN_ERROR");
-                            continue;
-                        }
-
-                        try {
-
-                            boolean valid = DatabaseManager.validateLogin(
-                                    username, password);
-
-                            if (valid) {
-
-                                sessionId = DatabaseManager.createSession(username);
-                                this.patientUsername = username;
-
-                                System.out.println("The patient " + patientUsername
-                                        + " has logged in. Session ID: " + sessionId);
-
-                                output.println("LOGIN_OK");
-
-                            } else {
-                                output.println("LOGIN_ERROR");
-                            }
-
-                        } catch (SQLException e) {
-                            System.err.println("Error during login: "
-                                    + e.getMessage());
-
-                            output.println("LOGIN_ERROR");
-                        }
-
-                    } else {
-                        output.println("LOGIN_ERROR");
-                    }
-                }
-
-                // DISCONNECT
-                else if (message.startsWith("DISCONNECT|")
-                        || message.equals("DISCONNECT")) {
-
-                    if (message.equals("DISCONNECT")) {
-
-                        System.out.println(
-                                "Unauthenticated client requested disconnection.");
-
-                    } else {
-
-                        System.out.println("Patient " + patientUsername
-                                + " requested disconnection.");
-                    }
-
+                if (!handleMessage(message, output)) {
                     break;
                 }
-
-                // SYMPTOMS
-                else if (message.startsWith("SYMPTOMS|")) {
-
-                    if (sessionId == -1) {
-
-                        output.println("SYMPTOMS_ERROR");
-
-                    } else {
-
-                        System.out.println("[" + threadName
-                                + "] Preparing symptoms storage for: "
-                                + this.patientUsername);
-
-                        try {
-
-                            String[] parts = message.split("\\|");
-
-                            if (parts.length != 6
-                                    || !parts[1].equals(patientUsername)) {
-
-                                output.println("SYMPTOMS_ERROR");
-
-                            } else {
-
-                                boolean sleepiness = parseBooleanField(
-                                        parts[2], "daytimeSleepiness");
-
-                                boolean headache = parseBooleanField(
-                                        parts[3], "morningHeadache");
-
-                                boolean awakenings = parseBooleanField(
-                                        parts[4], "nighttimeAwakenings");
-
-                                boolean nonRestorative = parseBooleanField(
-                                        parts[5], "nonRestorativeSleep");
-
-                                DatabaseManager.saveSymptoms(
-                                        this.patientUsername,
-                                        sessionId,
-                                        sleepiness,
-                                        headache,
-                                        awakenings,
-                                        nonRestorative
-                                );
-
-                                System.out.println("[" + threadName
-                                        + "] Symptoms saved successfully.");
-
-                                output.println("SYMPTOMS_OK");
-                            }
-
-                        } catch (SQLException | RuntimeException e) {
-
-                            System.err.println("[" + threadName
-                                    + "] Error saving symptoms: "
-                                    + e.getMessage());
-
-                            output.println("SYMPTOMS_ERROR");
-                        }
-                    }
-                }
-
-                // SIGNAL_START
-                else if (message.startsWith("SIGNAL_START|")) {
-
-                    String[] parts = message.split("\\|");
-
-                    if (parts.length == 3
-                            && sessionId != -1
-                            && parts[1].equals(patientUsername)
-                            && parts[2].equals("ECG,EMG")
-                            && !receivingSignals) {
-
-                        try {
-
-                            // Create a new file for this acquisition
-                            signalFileName =
-                                    PhysiologicalFileManager.startSignalRecording(
-                                            patientUsername, sessionId);
-
-                            // Register the acquisition in SQLite
-                            acquisitionId = DatabaseManager.createAcquisition(
-                                    sessionId, signalFileName);
-
-                            receivingSignals = true;
-                            signalError = false;
-
-                            System.out.println("[" + threadName
-                                    + "] Signal acquisition started for: "
-                                    + patientUsername
-                                    + ". Acquisition ID: " + acquisitionId);
-
-                            output.println("SIGNAL_START_OK");
-
-                        } catch (IOException | SQLException e) {
-
-                            System.err.println("Error starting signal recording: "
-                                    + e.getMessage());
-
-                            // Delete incomplete recording if SQLite failed
-                            if (signalFileName != null && acquisitionId == -1) {
-
-                                try {
-
-                                    Files.deleteIfExists(
-                                            Path.of(signalFileName));
-
-                                } catch (IOException ex) {
-
-                                    System.err.println(
-                                            "Error deleting incomplete recording: "
-                                                    + ex.getMessage());
-                                }
-                            }
-
-                            signalFileName = null;
-                            acquisitionId = -1;
-                            receivingSignals = false;
-
-                            output.println("SIGNAL_START_ERROR");
-                        }
-
-                    } else {
-                        output.println("SIGNAL_START_ERROR");
-                    }
-                }
-
-                // SIGNAL_DATA
-                else if (message.startsWith("SIGNAL_DATA|")) {
-
-                    String[] parts = message.split("\\|", -1);
-
-                    if (parts.length == 4
-                            && receivingSignals
-                            && parts[1].equals(patientUsername)
-                            && (parts[2].equals("ECG")
-                            || parts[2].equals("EMG"))) {
-
-                        try {
-
-                            String[] samples = parts[3].split(",");
-
-                            if (parts[3].isEmpty()) {
-                                throw new IllegalArgumentException(
-                                        "Empty signal block");
-                            }
-
-                            // Check that samples are numeric
-                            for (String sample : samples) {
-                                Double.parseDouble(sample);
-                            }
-
-                            // Append samples to the recording file
-                            PhysiologicalFileManager.appendSignalData(
-                                    signalFileName,
-                                    parts[2],
-                                    parts[3]);
-
-                            System.out.println("[" + threadName
-                                    + "] Received "
-                                    + samples.length
-                                    + " samples of " + parts[2]);
-
-                        } catch (Exception e) {
-
-                            signalError = true;
-
-                            System.err.println("Error processing signal data: "
-                                    + e.getMessage());
-                        }
-
-                    } else {
-
-                        signalError = true;
-                        System.err.println("Invalid SIGNAL_DATA message.");
-                    }
-                }
-
-                // SIGNAL_END or SIGNAL_END_ERROR
-                else if (message.startsWith("SIGNAL_END|")
-                        || message.startsWith("SIGNAL_END_ERROR|")) {
-
-                    String[] parts = message.split("\\|", -1);
-
-                    if (parts.length == 3
-                            && receivingSignals
-                            && parts[1].equals(patientUsername)
-                            && parts[2].equals("ECG,EMG")) {
-
-                        boolean clientError =
-                                message.startsWith("SIGNAL_END_ERROR|");
-
-                        String status = (signalError || clientError)
-                                ? "INTERRUPTED"
-                                : "COMPLETED";
-
-                        boolean txtSaved = false;
-                        boolean dbSaved = false;
-
-                        // Finish recording in TXT
-                        try {
-
-                            PhysiologicalFileManager.endSignalRecording(
-                                    signalFileName, status);
-
-                            txtSaved = true;
-
-                        } catch (IOException e) {
-
-                            System.err.println("Error finishing TXT: "
-                                    + e.getMessage());
-                        }
-
-                        // Finish acquisition in SQLite
-                        try {
-
-                            DatabaseManager.endAcquisition(
-                                    acquisitionId, status);
-
-                            dbSaved = true;
-
-                        } catch (SQLException e) {
-
-                            System.err.println(
-                                    "Error finishing SQLite acquisition: "
-                                            + e.getMessage());
-                        }
-
-                        // Check that both operations succeeded
-                        if (txtSaved && dbSaved) {
-
-                            receivingSignals = false;
-
-                            if (signalError || clientError) {
-
-                                output.println("SIGNAL_END_ERROR");
-
-                                System.err.println("[" + threadName
-                                        + "] Signal acquisition interrupted.");
-
-                            } else {
-
-                                output.println("SIGNAL_END_OK");
-
-                                System.out.println("[" + threadName
-                                        + "] Signal acquisition finished successfully.");
-                            }
-
-                            System.out.println("[" + threadName
-                                    + "] Signals saved in: " + signalFileName);
-
-                            // Reset recording variables
-                            signalFileName = null;
-                            signalError = false;
-                            acquisitionId = -1;
-
-                        } else {
-
-                            output.println("SIGNAL_END_ERROR");
-
-                            System.err.println("[" + threadName
-                                    + "] Error finishing signal acquisition.");
-                        }
-
-                    } else {
-
-                        output.println("SIGNAL_END_ERROR");
-
-                        System.err.println("[" + threadName
-                                + "] Invalid SIGNAL_END message.");
-                    }
-                }
-
-                // Unknown command
-                else {
-                    output.println("ERROR_UNKNOWN_COMMAND");
-                }
             }
-
-        } catch (SocketException e) {
-
-            System.out.println("[" + threadName
-                    + "] Patient disconnected abruptly.");
 
         } catch (IOException e) {
 
-            System.err.println("[" + threadName
-                    + "] Patient connection error: " + e.getMessage());
+            System.err.println(
+                    "Patient connection ended: " + e.getMessage());
 
         } finally {
 
-            // Close any acquisition that is still active
-            if (acquisitionId != -1) {
-
-                try {
-
-                    PhysiologicalFileManager.endSignalRecording(
-                            signalFileName, "INTERRUPTED");
-
-                } catch (IOException e) {
-
-                    System.err.println("Error closing TXT: "
-                            + e.getMessage());
-                }
-
-                try {
-
-                    DatabaseManager.endAcquisition(
-                            acquisitionId, "INTERRUPTED");
-
-                } catch (SQLException e) {
-
-                    System.err.println("Error closing acquisition in SQLite: "
-                            + e.getMessage());
-                }
-            }
-
-            // Close the patient's login session
-            if (sessionId != -1) {
-
-                try {
-
-                    DatabaseManager.endSession(sessionId);
-
-                } catch (SQLException e) {
-
-                    System.err.println("Error closing session: "
-                            + e.getMessage());
-                }
-            }
+            closeSession();
 
             HospitalServer.activeClients.decrementAndGet();
 
-            System.out.println("[" + threadName
-                    + "] Patient disconnected. Active clients: "
-                    + HospitalServer.activeClients.get());
+            System.out.println(
+                    "Patient disconnected. Active clients: "
+                            + HospitalServer.activeClients.get());
         }
     }
 
     /**
-     * Validates and extracts a Boolean symptom from a protocol field.
+     * Identifies the protocol command and delegates its
+     * processing to the corresponding method.
      *
-     * @param field field with the format name=value
-     * @param expectedName expected symptom name
-     * @return Boolean value of the symptom
+     * @param message incoming protocol message
+     * @param output writer used to send server responses
+     * @return false when disconnection is requested
      */
-    private boolean parseBooleanField(String field, String expectedName) {
+    private boolean handleMessage(
+            String message, PrintWriter output) {
+
+        String[] parts = message.split("\\|", -1);
+
+        switch (parts[0]) {
+
+            case "REGISTER" ->
+                    output.println(handleRegister(parts));
+
+            case "LOGIN" ->
+                    output.println(handleLogin(parts));
+
+            case "SYMPTOMS" ->
+                    output.println(handleSymptoms(parts));
+
+            case "SIGNAL_START" ->
+                    output.println(handleSignalStart(parts));
+
+            case "SIGNAL_DATA" ->
+                    handleSignalData(parts);
+
+            case "SIGNAL_END", "SIGNAL_END_ERROR" ->
+                    output.println(handleSignalEnd(parts));
+
+            case "DISCONNECT" -> {
+                return false;
+            }
+
+            default ->
+                    output.println("ERROR_UNKNOWN_COMMAND");
+        }
+
+        return true;
+    }
+
+    /**
+     * Registers a new patient after validating the
+     * supplied credentials.
+     *
+     * @param parts registration message fields
+     * @return registration protocol response
+     */
+    private String handleRegister(String[] parts) {
+
+        if (parts.length != 3
+                || !validCredentials(parts[1], parts[2])) {
+
+            return "REGISTER_ERROR";
+        }
+
+        try {
+
+            Patient patient = new Patient(parts[1]);
+
+            DatabaseManager.registerPatient(
+                    patient.getUsername(), parts[2]);
+
+            return "REGISTER_OK";
+
+        } catch (SQLException e) {
+
+            return "REGISTER_ERROR";
+        }
+    }
+
+    /**
+     * Authenticates a patient and creates a monitoring session.
+     *
+     * @param parts login message fields
+     * @return authentication protocol response
+     */
+    private String handleLogin(String[] parts) {
+
+        if (parts.length != 3
+                || sessionId != NO_ID
+                || !validCredentials(parts[1], parts[2])) {
+
+            return "LOGIN_ERROR";
+        }
+
+        try {
+
+            Patient patient = new Patient(parts[1]);
+
+            boolean valid = DatabaseManager.validateLogin(
+                    patient.getUsername(), parts[2]);
+
+            if (!valid) {
+                return "LOGIN_ERROR";
+            }
+
+            sessionId = DatabaseManager.createSession(
+                    patient.getUsername());
+
+            currentPatient = patient;
+
+            System.out.println(
+                    "Patient " + currentPatient.getUsername()
+                            + " logged in. Session ID: " + sessionId);
+
+            return "LOGIN_OK";
+
+        } catch (SQLException e) {
+
+            System.err.println(
+                    "Login error: " + e.getMessage());
+
+            return "LOGIN_ERROR";
+        }
+    }
+
+    /**
+     * Checks whether a message belongs to the currently
+     * authenticated patient.
+     *
+     * @param parts protocol message fields
+     * @return true if the patient identity is valid
+     */
+    private boolean belongsToPatient(String[] parts) {
+
+        return parts.length >= 2
+                && currentPatient != null
+                && sessionId != NO_ID
+                && currentPatient.getUsername().equals(parts[1]);
+    }
+
+    /**
+     * Processes a symptom report and stores it in the database.
+     *
+     * Available symptoms are obtained dynamically from
+     * the SymptomType enumeration.
+     *
+     * @param parts symptom message fields
+     * @return symptom submission protocol response
+     */
+    private String handleSymptoms(String[] parts) {
+
+        if (!belongsToPatient(parts)
+                || parts.length != 2 + SymptomType.values().length) {
+
+            return "SYMPTOMS_ERROR";
+        }
+
+        try {
+
+            EnumSet<SymptomType> selected =
+                    EnumSet.noneOf(SymptomType.class);
+
+            int index = 2;
+
+            for (SymptomType type : SymptomType.values()) {
+
+                boolean present = parseBooleanField(
+                        parts[index++],
+                        type.getProtocolKey());
+
+                if (present) {
+                    selected.add(type);
+                }
+            }
+
+            Symptoms symptoms = new Symptoms(selected);
+
+            DatabaseManager.saveSymptoms(
+                    currentPatient.getUsername(),
+                    sessionId,
+                    symptoms.isDaytimeSleepiness(),
+                    symptoms.isMorningHeadache(),
+                    symptoms.isNighttimeAwakenings(),
+                    symptoms.isNonRestorativeSleep());
+
+            System.out.println("Symptoms saved successfully.");
+
+            return "SYMPTOMS_OK";
+
+        } catch (SQLException | IllegalArgumentException e) {
+
+            System.err.println(
+                    "Symptoms error: " + e.getMessage());
+
+            return "SYMPTOMS_ERROR";
+        }
+    }
+
+    /**
+     * Starts a physiological signal acquisition.
+     *
+     * Creates the recording file and its corresponding
+     * acquisition record in the database.
+     *
+     * @param parts acquisition start message fields
+     * @return acquisition start protocol response
+     */
+    private String handleSignalStart(String[] parts) {
+
+        if (parts.length != 3
+                || !belongsToPatient(parts)
+                || !SIGNAL_TYPES.equals(parts[2])
+                || receivingSignals) {
+
+            return "SIGNAL_START_ERROR";
+        }
+
+        try {
+
+            signalFileName =
+                    PhysiologicalFileManager.startSignalRecording(
+                            currentPatient.getUsername(),
+                            sessionId);
+
+            acquisitionId = DatabaseManager.createAcquisition(
+                    sessionId, signalFileName);
+
+            receivingSignals = true;
+            signalError = false;
+
+            System.out.println(
+                    "Acquisition started. ID: " + acquisitionId);
+
+            return "SIGNAL_START_OK";
+
+        } catch (IOException | SQLException e) {
+
+            System.err.println(
+                    "Error starting recording: " + e.getMessage());
+
+            if (signalFileName != null
+                    && acquisitionId == NO_ID) {
+
+                try {
+
+                    Files.deleteIfExists(Path.of(signalFileName));
+
+                } catch (IOException ex) {
+
+                    System.err.println(
+                            "Error deleting incomplete recording: "
+                                    + ex.getMessage());
+                }
+            }
+
+            resetAcquisition();
+
+            return "SIGNAL_START_ERROR";
+        }
+    }
+
+    /**
+     * Validates and stores a block of physiological samples.
+     *
+     * Rejects empty, non-numeric and non-finite values.
+     * This command does not generate an immediate response.
+     *
+     * @param parts signal data message fields
+     */
+    private void handleSignalData(String[] parts) {
+
+        if (parts.length != 4
+                || !belongsToPatient(parts)
+                || !receivingSignals
+                || !("ECG".equals(parts[2])
+                || "EMG".equals(parts[2]))) {
+
+            signalError = true;
+
+            System.err.println("Invalid SIGNAL_DATA message.");
+
+            return;
+        }
+
+        try {
+
+            String[] samples = parts[3].split(",", -1);
+
+            for (String sample : samples) {
+
+                double value = Double.parseDouble(sample);
+
+                if (!Double.isFinite(value)) {
+
+                    throw new IllegalArgumentException(
+                            "Non-finite signal sample");
+                }
+            }
+
+            PhysiologicalFileManager.appendSignalData(
+                    signalFileName,
+                    parts[2],
+                    parts[3]);
+
+            System.out.println(
+                    "Received " + samples.length
+                            + " samples of " + parts[2]);
+
+        } catch (IOException | IllegalArgumentException e) {
+
+            signalError = true;
+
+            System.err.println(
+                    "Error processing signal data: "
+                            + e.getMessage());
+        }
+    }
+
+    /**
+     * Finalizes an active physiological acquisition.
+     *
+     * The acquisition is marked as interrupted if either
+     * the client or the server detected an error.
+     *
+     * @param parts acquisition end message fields
+     * @return acquisition end protocol response
+     */
+    private String handleSignalEnd(String[] parts) {
+
+        if (parts.length != 3
+                || !belongsToPatient(parts)
+                || !receivingSignals
+                || !SIGNAL_TYPES.equals(parts[2])) {
+
+            return "SIGNAL_END_ERROR";
+        }
+
+        boolean interrupted = signalError
+                || "SIGNAL_END_ERROR".equals(parts[0]);
+
+        String status = interrupted
+                ? "INTERRUPTED"
+                : "COMPLETED";
+
+        boolean saved = finishAcquisition(status);
+
+        if (saved) {
+
+            System.out.println(
+                    "Acquisition finished: " + status);
+
+            resetAcquisition();
+        }
+
+        return saved && !interrupted
+                ? "SIGNAL_END_OK"
+                : "SIGNAL_END_ERROR";
+    }
+
+    /**
+     * Finalizes the recording file and its corresponding
+     * database acquisition.
+     *
+     * @param status final acquisition status
+     * @return true if both storage operations succeeded
+     */
+    private boolean finishAcquisition(String status) {
+
+        boolean txtSaved = false;
+        boolean dbSaved = false;
+
+        try {
+
+            PhysiologicalFileManager.endSignalRecording(
+                    signalFileName, status);
+
+            txtSaved = true;
+
+        } catch (IOException e) {
+
+            System.err.println(
+                    "Error finishing TXT: " + e.getMessage());
+        }
+
+        try {
+
+            DatabaseManager.endAcquisition(
+                    acquisitionId, status);
+
+            dbSaved = true;
+
+        } catch (SQLException e) {
+
+            System.err.println(
+                    "Error finishing acquisition: "
+                            + e.getMessage());
+        }
+
+        return txtSaved && dbSaved;
+    }
+
+    /**
+     * Resets the state associated with the previous
+     * physiological acquisition.
+     */
+    private void resetAcquisition() {
+
+        acquisitionId = NO_ID;
+        signalFileName = null;
+
+        receivingSignals = false;
+        signalError = false;
+    }
+
+    /**
+     * Closes the current patient session.
+     *
+     * Any acquisition that remains active is marked
+     * as interrupted before closing the session.
+     */
+    private void closeSession() {
+
+        if (acquisitionId != NO_ID) {
+
+            finishAcquisition("INTERRUPTED");
+        }
+
+        if (sessionId != NO_ID) {
+
+            try {
+
+                DatabaseManager.endSession(sessionId);
+
+            } catch (SQLException e) {
+
+                System.err.println(
+                        "Error closing session: "
+                                + e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * Validates and extracts a boolean symptom field.
+     *
+     * @param field field formatted as name=value
+     * @param expectedName expected protocol field name
+     * @return boolean value of the symptom
+     * @throws IllegalArgumentException if the field is invalid
+     */
+    private boolean parseBooleanField(
+            String field, String expectedName) {
 
         String[] parts = field.split("=", -1);
 
-        if (parts.length != 2) {
-            throw new IllegalArgumentException("Invalid field format");
-        }
+        if (parts.length != 2
+                || !expectedName.equals(parts[0])
+                || !("true".equals(parts[1])
+                || "false".equals(parts[1]))) {
 
-        if (!parts[0].equals(expectedName)) {
             throw new IllegalArgumentException(
-                    "Unexpected field: " + parts[0]);
-        }
-
-        if (!parts[1].equals("true") && !parts[1].equals("false")) {
-            throw new IllegalArgumentException("Invalid boolean value");
+                    "Invalid symptom field: " + expectedName);
         }
 
         return Boolean.parseBoolean(parts[1]);
     }
 
     /**
-     * Validates credentials received from the patient client.
-     * Prevents invalid identifiers and control characters
-     * from being stored in the database.
+     * Validates patient credentials using the Patient
+     * model and the restrictions of the text protocol.
+     *
+     * @param username patient username
+     * @param password patient password
+     * @return true if the credentials have a valid format
      */
-    private boolean validCredentials(String username, String password) {
+    private boolean validCredentials(
+            String username, String password) {
 
-        return !username.isBlank()
+        try {
+
+            new Patient(username);
+
+        } catch (IllegalArgumentException e) {
+
+            return false;
+        }
+
+        return password != null
                 && !password.isEmpty()
-                && username.equals(username.strip())
-                && !username.contains("|")
                 && !password.contains("|")
-                && username.chars().noneMatch(Character::isISOControl)
-                && password.chars().noneMatch(Character::isISOControl);
+                && username.chars()
+                .noneMatch(Character::isISOControl)
+                && password.chars()
+                .noneMatch(Character::isISOControl);
     }
 }
