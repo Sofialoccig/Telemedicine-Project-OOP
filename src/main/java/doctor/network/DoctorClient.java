@@ -1,5 +1,7 @@
 package doctor.network;
 
+import patient.model.Patient;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -9,6 +11,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import patient.model.symptoms.Symptoms;
 
 
 //comunicación cliente-servidor con sockets TCP, mensajes de texto y una respuesta por petición.
@@ -192,28 +195,32 @@ public class DoctorClient {
     }
 
     /**
-     * Gets the usernames of the patients registered in the hospital, so the doctor can select
-     * one of them. The empty usernames are ignored.
+     * Gets the patients registered in the hospital, so the doctor can select one of them. The
+     * empty usernames are ignored.
      *
      * Steps followed by the method:
      * 1. Sends LIST_PATIENTS and gets the answer.
      * 2. Checks that the answer starts with PATIENTS|.
-     * 3. Splits the usernames by ";" and ignores the empty ones.
+     * 3. Splits the usernames by ";", ignores the empty ones and creates a patient for each one.
      *
-     * @return list with the usernames of the patients
-     * @throws DoctorClientException if the server answers with an error or there is an error communicating with it
+     * @return list with the patients
+     * @throws DoctorClientException if the server answers with an error, sends an invalid username or there is an error communicating with it
      */
-    public List<String> listPatients() throws DoctorClientException {
+    public List<Patient> listPatients() throws DoctorClientException {
 
         String response=sendRequest("LIST_PATIENTS");
 
         String content=getContent(response,"PATIENTS|","The list of patients could not be obtained");
 
-        List<String> patients=new ArrayList<>();
+        List<Patient> patients=new ArrayList<>();
 
-        for (String patient:content.split(";")) {
-            if (!patient.isBlank()) {
-                patients.add(patient);
+        for (String username:content.split(";")) {
+            if (!username.isBlank()) {
+                try {
+                    patients.add(new Patient(username));
+                } catch (IllegalArgumentException ex) {
+                    throw new DoctorClientException("The server sent an invalid username",ex);
+                }
             }
         }
 
@@ -245,6 +252,20 @@ public class DoctorClient {
         String content=getContent(response,"SYMPTOMS_LIST|","The symptoms could not be obtained");
 
         return parseRecords(content,5);
+    }
+    /**
+     * Converts a symptom report sent by the server, as returned by getSymptoms, into the
+     * symptoms that it contains. The date and time, which is the first text, is ignored.
+     *
+     * @param report array with the date and time and the four symptoms as "true" or "false"
+     * @return the symptoms reported
+     */
+    public static Symptoms toSymptoms(String[] report) {
+        return new Symptoms(
+                Boolean.parseBoolean(report[1]),
+                Boolean.parseBoolean(report[2]),
+                Boolean.parseBoolean(report[3]),
+                Boolean.parseBoolean(report[4]));
     }
 
     /**

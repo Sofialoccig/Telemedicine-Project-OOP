@@ -2,9 +2,12 @@ package doctor;
 
 import doctor.network.DoctorClient;
 import doctor.network.DoctorClientException;
-
+import doctor.model.Doctor;
+import patient.model.Patient;
 import java.util.List;
 import java.util.Scanner;
+import patient.model.symptoms.Symptoms;
+import patient.model.symptoms.SymptomType;
 
 /**
  * Console application of the doctor. It connects to the hospital server and lets a simulated
@@ -19,78 +22,32 @@ public class DoctorApp {
     private static final int MAX_LOGIN_ATTEMPTS=3;
 
     /**
-     * Main method of the doctor application. It displays a connection menu
-     * that allows the doctor to connect or reconnect manually to the hospital
-     * server. After connecting, the doctor can log in and access the patient
-     * menus. If the connection fails or is interrupted, the application
-     * returns to the connection menu instead of closing.
-     *
-     * A new DoctorClient is created for each connection attempt, and the
-     * connection is closed when the session ends. The application terminates
-     * when the doctor chooses to exit.
+     * Main method of the doctor application. It shows a connection menu that lets the doctor
+     * connect or reconnect manually to the hospital server. If the connection fails or is
+     * interrupted, the application returns to the connection menu instead of closing. The
+     * application terminates when the doctor chooses to exit or finishes a session.
      *
      * @param args command line arguments: optionally the IP and port of the server
      */
     public static void main(String[] args) {
 
-        String ip = args.length > 0 ? args[0] : DEFAULT_IP;
-        int port = DEFAULT_PORT;
+        String ip=readIp(args);
+        int port=readPort(args);
 
-        if (args.length > 1) {
-            try {
-                port = Integer.parseInt(args[1]);
-            } catch (NumberFormatException ex) {
-                System.out.println("Invalid port. Using " + DEFAULT_PORT + ".");
-            }
-        }
-
-        Scanner scanner = new Scanner(System.in);
-        boolean running = true;
+        Scanner scanner=new Scanner(System.in);
 
         try {
+            boolean running=true;
+
             while (running) {
-
-                System.out.println("\n===== CONNECTION MENU =====");
-                System.out.println("1. Connect");
-                System.out.println("0. Exit");
-                System.out.print("Select an option: ");
-
-                String option = scanner.nextLine();
+                String option=showConnectionMenu(scanner);
 
                 if (option.equals("0")) {
-                    running = false;
-                    continue;
-                }
-
-                if (!option.equals("1")) {
+                    running=false;
+                } else if (option.equals("1")) {
+                    running=!runSession(ip,port,scanner);
+                } else {
                     System.out.println("Invalid option. Try again.");
-                    continue;
-                }
-
-                DoctorClient client = new DoctorClient();
-
-                try {
-                    client.connect(ip, port);
-                    System.out.println("Connected to the hospital server.");
-
-                    if (askLogin(client, scanner)) {
-                        showPatientMenu(client, scanner);
-                        running = false;
-                    } else {
-                        System.out.println("Login unsuccessful. Returning to connection menu.");
-                    }
-
-                } catch (DoctorClientException ex) {
-                    System.out.println(
-                            "Connection interrupted: hospital server unavailable."
-                    );
-
-                } finally {
-                    try {
-                        client.disconnect();
-                    } catch (DoctorClientException ex) {
-                        System.out.println("Disconnect error: " + ex.getMessage());
-                    }
                 }
             }
 
@@ -102,21 +59,120 @@ public class DoctorApp {
     }
 
     /**
+     * Gets the IP of the server from the arguments of the program.
+     *
+     * @param args command line arguments
+     * @return the IP given as first argument, or the default one if there is none
+     */
+    private static String readIp(String[] args) {
+        return args.length>0?args[0]:DEFAULT_IP;
+    }
+
+    /**
+     * Gets the port of the server from the arguments of the program. If the second argument is
+     * not a valid number, it shows a message and uses the default port.
+     *
+     * @param args command line arguments
+     * @return the port given as second argument, or the default one if there is none or is not valid
+     */
+    private static int readPort(String[] args) {
+
+        if (args.length>1) {
+            try {
+                return Integer.parseInt(args[1]);
+            } catch (NumberFormatException ex) {
+                System.out.println("Invalid port. Using "+DEFAULT_PORT+".");
+            }
+        }
+
+        return DEFAULT_PORT;
+    }
+
+    /**
+     * Shows the connection menu and reads the option chosen by the doctor.
+     *
+     * @param scanner scanner used to read the console
+     * @return the text entered by the doctor
+     */
+    private static String showConnectionMenu(Scanner scanner) {
+
+        System.out.println("\n===== CONNECTION MENU =====");
+        System.out.println("1. Connect");
+        System.out.println("0. Exit");
+        System.out.print("Select an option: ");
+
+        return scanner.nextLine();
+    }
+
+    /**
+     * Runs one session of the doctor: connects to the server, asks for the login and shows the
+     * menu of patients. The connection is always closed at the end.
+     *
+     * @param ip      IP address of the server
+     * @param port    port where the server attends the doctors
+     * @param scanner scanner used to read the console
+     * @return true if the doctor has used the application and has left it, false if the login
+     *         has failed or the connection has been interrupted, so the connection menu is shown again
+     */
+    private static boolean runSession(String ip,int port,Scanner scanner) {
+
+        DoctorClient client=new DoctorClient();
+        boolean finished=false;
+
+        try {
+            client.connect(ip,port);
+            System.out.println("Connected to the hospital server.");
+
+            Doctor doctor=askLogin(client,scanner);
+
+            if (doctor!=null) {
+                showPatientMenu(client,scanner,doctor);
+                finished=true;
+            } else {
+                System.out.println("Login unsuccessful. Returning to connection menu.");
+            }
+
+        } catch (DoctorClientException ex) {
+            System.out.println("Connection interrupted: hospital server unavailable.");
+
+        } finally {
+            disconnect(client);
+        }
+
+        return finished;
+    }
+
+    /**
+     * Closes the connection with the server. If it cannot be closed, it only shows a message.
+     *
+     * @param client client to disconnect
+     */
+    private static void disconnect(DoctorClient client) {
+
+        try {
+            client.disconnect();
+        } catch (DoctorClientException ex) {
+            System.out.println("Disconnect error: "+ex.getMessage());
+        }
+    }
+
+    /**
      * Asks the doctor for the username and the password until the login is correct or the
      * maximum number of attempts is reached.
      *
      * Steps followed by the method:
      * 1. Asks for the username and the password.
-     * 2. Sends them to the server through the client.
-     * 3. If the server accepts them, returns true.
-     * 4. If not, shows a message and asks again, up to the maximum number of attempts.
+     * 2. Creates the doctor from the username, which checks that it is valid.
+     * 3. Sends them to the server through the client.
+     * 4. If the server accepts them, returns the doctor.
+     * 5. If not, shows a message and asks again, up to the maximum number of attempts.
      *
      * @param client  client connected to the server
      * @param scanner scanner used to read the console
-     * @return true if the doctor has logged in, false if the attempts have run out
+     * @return the doctor who has logged in, or null if the attempts have run out
      * @throws DoctorClientException if there is an error communicating with the server
      */
-    private static boolean askLogin(DoctorClient client,Scanner scanner) throws DoctorClientException {
+    private static Doctor askLogin(DoctorClient client,Scanner scanner) throws DoctorClientException {
 
         for (int attempt=1;attempt<=MAX_LOGIN_ATTEMPTS;attempt++) {
 
@@ -127,12 +183,17 @@ public class DoctorApp {
             String password=scanner.nextLine();
 
             try {
-                if (client.login(username,password)) {
-                    System.out.println("Welcome, "+username+".");
-                    return true;
+                Doctor doctor=new Doctor(username);
+
+                if (client.login(doctor.getUsername(),password)) {
+                    System.out.println("Welcome, "+doctor+".");
+                    return doctor;
                 }
 
                 System.out.println("Incorrect username or password.");
+
+            } catch (IllegalArgumentException ex) {
+                System.out.println(ex.getMessage());
 
             } catch (DoctorClientException ex) {
                 if (ex.getCause()!=null) {
@@ -143,7 +204,7 @@ public class DoctorApp {
         }
 
         System.out.println("Too many incorrect attempts.");
-        return false;
+        return null;
     }
 
     /**
@@ -158,16 +219,16 @@ public class DoctorApp {
      *
      * @param client  client connected to the server
      * @param scanner scanner used to read the console
+     * @param doctor  doctor who has logged in
      * @throws DoctorClientException if there is an error communicating with the server
      */
-    private static void showPatientMenu(DoctorClient client,Scanner scanner) throws DoctorClientException {
-
+    private static void showPatientMenu(DoctorClient client,Scanner scanner,Doctor doctor) throws DoctorClientException {
         while (true) {
 
-            List<String> patients=client.listPatients();
+            List<Patient> patients=client.listPatients();
 
             System.out.println();
-            System.out.println("=== Patients ===");
+            System.out.println("=== Patients of Dr. "+doctor+" ===");
 
             for (int i=0;i<patients.size();i++) {
                 System.out.println((i+1)+". "+patients.get(i));
@@ -184,7 +245,7 @@ public class DoctorApp {
             if (option<1||option>patients.size()) {
                 System.out.println("Invalid option.");
             } else {
-                showDoctorMenu(client,scanner,patients.get(option-1));
+                showDoctorMenu(client,scanner,patients.get(option-1).getUsername());
             }
         }
     }
@@ -281,30 +342,41 @@ public class DoctorApp {
      */
     private static void showSymptoms(DoctorClient client,String patient) throws DoctorClientException {
 
-        List<String[]> symptoms=client.getSymptoms(patient);
+        List<String[]> reports=client.getSymptoms(patient);
 
-        if (symptoms.isEmpty()) {
+        if (reports.isEmpty()) {
             System.out.println("This patient has not reported symptoms.");
             return;
         }
 
-        System.out.println("Date | Daytime sleepiness | Morning headache | Nighttime awakenings | Non restorative sleep");
+        StringBuilder header=new StringBuilder("Date");
 
-        for (String[] report:symptoms) {
-            System.out.println(DoctorClient.formatDateTime(report[0])+" | "
-                    +toYesNo(report[1])+" | "+toYesNo(report[2])+" | "
-                    +toYesNo(report[3])+" | "+toYesNo(report[4]));
+        for (SymptomType type:SymptomType.values()) {
+            header.append(" | ").append(type.getDisplayName());
+        }
+
+        System.out.println(header);
+
+        for (String[] report:reports) {
+            Symptoms symptoms=DoctorClient.toSymptoms(report);
+            StringBuilder line=new StringBuilder(DoctorClient.formatDateTime(report[0]));
+
+            for (SymptomType type:SymptomType.values()) {
+                line.append(" | ").append(toYesNo(symptoms.hasSymptom(type)));
+            }
+
+            System.out.println(line);
         }
     }
 
     /**
-     * Converts the text "true" into "yes" and any other text into "no", to show a symptom.
+     * Converts a symptom into "yes" or "no", to show it.
      *
-     * @param value text "true" or "false" sent by the server
+     * @param present true if the symptom is present
      * @return "yes" or "no"
      */
-    private static String toYesNo(String value) {
-        return "true".equals(value)?"yes":"no";
+    private static String toYesNo(boolean present) {
+        return present?"yes":"no";
     }
 
     /**
