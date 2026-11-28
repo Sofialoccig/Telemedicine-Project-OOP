@@ -1,6 +1,5 @@
 package doctor.network;
 
-import patient.model.Patient;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -11,7 +10,9 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import patient.model.symptoms.Symptoms;
+
+import doctor.model.Patient;
+import doctor.model.symptoms.Symptoms;
 
 
 //comunicación cliente-servidor con sockets TCP, mensajes de texto y una respuesta por petición.

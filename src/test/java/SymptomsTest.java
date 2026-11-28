@@ -1,6 +1,6 @@
 import org.junit.jupiter.api.Test;
-import patient.model.symptoms.Symptoms;
-import patient.model.symptoms.SymptomType;
+import server.models.symptoms.Symptoms;
+import server.models.symptoms.SymptomType;
 
 import java.util.EnumSet;
 import java.util.Set;

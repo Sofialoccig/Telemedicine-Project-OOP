@@ -9,11 +9,12 @@ import java.sql.SQLException;
 import java.util.EnumSet;
 import java.util.Objects;
 
-import patient.model.Patient;
-import patient.model.symptoms.Symptoms;
-import patient.model.symptoms.SymptomType;
+
 import server.database.DatabaseManager;
 import server.HospitalServer;
+import server.models.Patient;
+import server.models.symptoms.SymptomType;
+import server.models.symptoms.Symptoms;
 import server.storage.PhysiologicalFileManager;
 
 /**

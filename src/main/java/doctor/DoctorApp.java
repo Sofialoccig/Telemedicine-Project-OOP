@@ -1,13 +1,14 @@
 package doctor;
 
+import doctor.model.Patient;
+import doctor.model.symptoms.SymptomType;
+import doctor.model.symptoms.Symptoms;
 import doctor.network.DoctorClient;
 import doctor.network.DoctorClientException;
 import doctor.model.Doctor;
-import patient.model.Patient;
+
 import java.util.List;
 import java.util.Scanner;
-import patient.model.symptoms.Symptoms;
-import patient.model.symptoms.SymptomType;
 
 /**
  * Console application of the doctor. It connects to the hospital server and lets a simulated

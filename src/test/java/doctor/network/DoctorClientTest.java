@@ -10,8 +10,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import patient.model.Patient;
-import patient.model.symptoms.Symptoms;
+import doctor.model.Patient;
+import doctor.model.symptoms.Symptoms;
 import org.junit.jupiter.api.function.Executable;
 import java.util.function.Function;
 
