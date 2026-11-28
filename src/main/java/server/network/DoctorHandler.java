@@ -3,6 +3,8 @@ package server.network;
 import server.HospitalServer;
 import server.database.DatabaseManager;
 import server.storage.PhysiologicalFileManager;
+import server.models.Doctor;
+import server.models.Patient;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -14,6 +16,7 @@ import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Task that attends one doctor connected to the hospital server. The server creates one
@@ -39,26 +42,23 @@ import java.util.List;
  */
 public class DoctorHandler implements Runnable {
 
-    /** Maximum number of characters that a note can have. It avoids notes that are too long. */
     private static final int MAX_NOTE_LENGTH=500;
 
-    /** Socket connected to the doctor. It is the communication channel with his or her application. */
     private final Socket doctorSocket;
 
-    /**
-     * Username of the doctor once he or she has logged in. While it is null the doctor is not
-     * authenticated, and the server refuses every command except DOCTOR_LOGIN and DISCONNECT.
-     */
-    private String doctorUsername=null;
+    private Doctor currentDoctor;
 
     /**
-     * Creates the handler that will attend one doctor. It only stores the socket; the
-     * communication starts when the thread calls the method run.
+     * Creates the handler that will attend one doctor. It validates and
+     * stores the socket, ensuring that it is not null. The communication
+     * starts when the thread calls the run method.
      *
-     * @param doctorSocket socket connected to the doctor, obtained from the accept method of the server
+     * @param doctorSocket socket connected to the doctor, obtained from
+     *                     the accept method of the server
+     * @throws NullPointerException if doctorSocket is null
      */
     public DoctorHandler(Socket doctorSocket) {
-        this.doctorSocket=doctorSocket;
+        this.doctorSocket = Objects.requireNonNull(doctorSocket);
     }
 
     /**
@@ -95,10 +95,18 @@ public class DoctorHandler implements Runnable {
                     handleLogin(message,output,threadName);
                 }
                 else if (message.equals("DISCONNECT")||message.startsWith("DISCONNECT|")) {
-                    System.out.println("["+threadName+"] Doctor "+doctorUsername+" requested disconnection.");
+
+                    if (currentDoctor != null) {
+                        System.out.println("[" + threadName + "] Doctor "
+                                + currentDoctor.getUsername() + " requested disconnection.");
+                    } else {
+                        System.out.println("[" + threadName
+                                + "] Unauthenticated doctor requested disconnection.");
+                    }
+
                     break;
                 }
-                else if (doctorUsername==null) {
+                else if (currentDoctor == null) {
                     output.println("ERROR_NOT_AUTHENTICATED");
                 }
                 else if (message.equals("LIST_PATIENTS")) {
@@ -143,21 +151,26 @@ public class DoctorHandler implements Runnable {
     }
 
     /**
-     * Handles the message DOCTOR_LOGIN|username|password. It checks the credentials of the doctor
-     * in the database. The password is compared using its hash, so it is never stored as plain text.
-     * If the login is correct, the username is saved in this handler, which unlocks the rest of
-     * the commands for the connection.
+     * Handles the message DOCTOR_LOGIN|username|password. It creates a Doctor
+     * object and checks the doctor's credentials in the database.
+     * If the login is correct, the Doctor object is stored in this handler
+     * as the authenticated doctor, which unlocks the rest of the commands
+     * for the connection.
      *
      * Steps followed by the method:
      * 1. Splits the message by "|" into its three parts.
-     * 2. If the message does not have exactly three parts, or the doctor has already logged in,
-     * answers DOCTOR_LOGIN_ERROR and finishes.
-     * 3. Asks the database if the username and the password are valid.
-     * 4. If they are valid, saves the username and answers DOCTOR_LOGIN_OK.
-     * 5. If they are not valid, answers DOCTOR_LOGIN_ERROR.
-     * 6. If the database fails, writes the error on the console and answers DOCTOR_LOGIN_ERROR.
+     * 2. If the message does not have exactly three parts, or the doctor has
+     *    already logged in, answers DOCTOR_LOGIN_ERROR and finishes.
+     * 3. Creates a Doctor object using the received username.
+     * 4. Asks the database if the doctor's username and password are valid.
+     * 5. If they are valid, stores the Doctor object in currentDoctor
+     *    and answers DOCTOR_LOGIN_OK.
+     * 6. If the credentials are not valid, answers DOCTOR_LOGIN_ERROR.
+     * 7. If the database fails or the username is invalid, writes the error
+     *    on the console and answers DOCTOR_LOGIN_ERROR.
      *
-     * @param message    message received from the doctor, with the format DOCTOR_LOGIN|username|password
+     * @param message    message received from the doctor, with the format
+     *                   DOCTOR_LOGIN|username|password
      * @param output     writer used to answer the doctor
      * @param threadName name of the thread, used in the console messages
      */
@@ -165,21 +178,23 @@ public class DoctorHandler implements Runnable {
 
         String[] parts=message.split("\\|");
 
-        if (parts.length!=3||doctorUsername!=null) {
+        if (parts.length!=3||currentDoctor !=null) {
             output.println("DOCTOR_LOGIN_ERROR");
             return;
         }
 
         try {
-            if (DatabaseManager.validateDoctorLogin(parts[1],parts[2])) {
-                doctorUsername=parts[1];
-                System.out.println("["+threadName+"] The doctor "+doctorUsername+" has logged in.");
+            Doctor doctor = new Doctor(parts[1]);
+
+            if (DatabaseManager.validateDoctorLogin(doctor,parts[2])) {
+                currentDoctor = doctor;
+                System.out.println("["+threadName+"] The doctor "+currentDoctor.getUsername()+" has logged in.");
                 output.println("DOCTOR_LOGIN_OK");
             } else {
                 output.println("DOCTOR_LOGIN_ERROR");
             }
 
-        } catch (SQLException e) {
+        } catch (SQLException | IllegalArgumentException e) {
             System.err.println("["+threadName+"] Error during doctor login: "+e.getMessage());
             output.println("DOCTOR_LOGIN_ERROR");
         }
@@ -211,225 +226,335 @@ public class DoctorHandler implements Runnable {
     }
 
     /**
-     * Handles the message GET_SYMPTOMS|patient. It lets the doctor review the symptoms that the
-     * patient reported, with the date of each report. The answer is SYMPTOMS_LIST| followed by the
-     * records separated by ";". Each record has the date, daytime sleepiness, morning headache,
-     * nighttime awakenings and non restorative sleep, separated by ",".
+     * Handles the message GET_SYMPTOMS|patient. It creates a Patient object
+     * and lets the doctor review the symptoms that the patient reported,
+     * with the date of each report. The answer is SYMPTOMS_LIST| followed
+     * by the records separated by ";". Each record has the date, daytime
+     * sleepiness, morning headache, nighttime awakenings and non-restorative
+     * sleep, separated by ",".
      *
      * Steps followed by the method:
      * 1. Splits the message by "|".
-     * 2. If the message does not have exactly two parts, or the patient does not exist,
-     * answers GET_SYMPTOMS_ERROR and finishes.
-     * 3. Asks the database for the symptoms of the patient.
-     * 4. Joins the records and sends SYMPTOMS_LIST|record1;record2.
-     * 5. If the database fails, writes the error on the console and answers GET_SYMPTOMS_ERROR.
+     * 2. If the message does not have exactly two parts, answers
+     *    GET_SYMPTOMS_ERROR and finishes.
+     * 3. Creates a Patient object using the received username.
+     * 4. Checks if the patient exists in the database. If not, answers
+     *    GET_SYMPTOMS_ERROR and finishes.
+     * 5. Asks the database for the symptoms using the Patient object.
+     * 6. Joins the records and sends SYMPTOMS_LIST|record1;record2.
+     * 7. If the database fails or the username is invalid, writes the error
+     *    on the console and answers GET_SYMPTOMS_ERROR.
      *
-     * @param message    message received from the doctor, with the format GET_SYMPTOMS|patient
+     * @param message    message received from the doctor, with the format
+     *                   GET_SYMPTOMS|patient
      * @param output     writer used to answer the doctor
      * @param threadName name of the thread, used in the console messages
      */
-    private void handleGetSymptoms(String message,PrintWriter output,String threadName) {
+    private void handleGetSymptoms(String message, PrintWriter output, String threadName) {
 
-        String[] parts=message.split("\\|",-1);
+        String[] parts = message.split("\\|", -1);
 
         try {
-            if (parts.length!=2||!DatabaseManager.patientExists(parts[1])) {
+
+            if (parts.length != 2) {
                 output.println("GET_SYMPTOMS_ERROR");
                 return;
             }
 
-            output.println("SYMPTOMS_LIST|"+joinRecords(DatabaseManager.getSymptoms(parts[1])));
+            Patient patient = new Patient(parts[1]);
 
-        } catch (SQLException e) {
-            System.err.println("["+threadName+"] Error getting symptoms: "+e.getMessage());
+            if (!DatabaseManager.patientExists(patient)) {
+                output.println("GET_SYMPTOMS_ERROR");
+                return;
+            }
+
+            output.println("SYMPTOMS_LIST|"
+                    + joinRecords(DatabaseManager.getSymptoms(patient)));
+
+        } catch (SQLException | IllegalArgumentException e) {
+
+            System.err.println("[" + threadName + "] Error getting symptoms: "
+                    + e.getMessage());
+
             output.println("GET_SYMPTOMS_ERROR");
         }
     }
 
     /**
-     * Handles the message GET_ACQUISITIONS|patient. It lets the doctor review the previous
-     * monitoring sessions of the patient. The answer is ACQUISITIONS_LIST| followed by the
-     * acquisitions separated by ";". Each record has the identifier, the start date and time,
-     * the end date and time and the status (ACTIVE, COMPLETED or INTERRUPTED), separated by ",".
-     * The end time is empty if the session has not finished.
+     * Handles the message GET_ACQUISITIONS|patient. It creates a Patient
+     * object and lets the doctor review the monitoring acquisitions of
+     * that patient. The answer is ACQUISITIONS_LIST| followed by the
+     * acquisitions separated by ";". Each record has the identifier,
+     * the start date and time, the end date and time and the status
+     * (ACTIVE, COMPLETED or INTERRUPTED), separated by ",".
+     * The end time is empty if the acquisition has not finished.
      *
      * Steps followed by the method:
      * 1. Splits the message by "|".
-     * 2. If the message does not have exactly two parts, or the patient does not exist,
-     * answers GET_ACQUISITIONS_ERROR and finishes.
-     * 3. Asks the database for the acquisitions of the patient.
-     * 4. Joins the records and sends ACQUISITIONS_LIST|record1;record2.
-     * 5. If the database fails, writes the error on the console and answers GET_ACQUISITIONS_ERROR.
+     * 2. If the message does not have exactly two parts, answers
+     *    GET_ACQUISITIONS_ERROR and finishes.
+     * 3. Creates a Patient object using the received username.
+     * 4. Checks if the patient exists in the database. If not, answers
+     *    GET_ACQUISITIONS_ERROR and finishes.
+     * 5. Asks the database for the acquisitions using the Patient object.
+     * 6. Joins the records and sends ACQUISITIONS_LIST|record1;record2.
+     * 7. If the database fails or the username is invalid, writes the
+     *    error on the console and answers GET_ACQUISITIONS_ERROR.
      *
-     * @param message    message received from the doctor, with the format GET_ACQUISITIONS|patient
+     * @param message    message received from the doctor, with the format
+     *                   GET_ACQUISITIONS|patient
      * @param output     writer used to answer the doctor
      * @param threadName name of the thread, used in the console messages
      */
-    private void handleGetAcquisitions(String message,PrintWriter output,String threadName) {
+    private void handleGetAcquisitions(String message, PrintWriter output, String threadName) {
 
-        String[] parts=message.split("\\|",-1);
+        String[] parts = message.split("\\|", -1);
 
         try {
-            if (parts.length!=2||!DatabaseManager.patientExists(parts[1])) {
+
+            if (parts.length != 2) {
                 output.println("GET_ACQUISITIONS_ERROR");
                 return;
             }
 
-            output.println("ACQUISITIONS_LIST|"+joinRecords(DatabaseManager.getAcquisitions(parts[1])));
+            Patient patient = new Patient(parts[1]);
 
-        } catch (SQLException e) {
-            System.err.println("["+threadName+"] Error getting acquisitions: "+e.getMessage());
+            if (!DatabaseManager.patientExists(patient)) {
+                output.println("GET_ACQUISITIONS_ERROR");
+                return;
+            }
+
+            output.println("ACQUISITIONS_LIST|"
+                    + joinRecords(DatabaseManager.getAcquisitions(patient)));
+
+        } catch (SQLException | IllegalArgumentException e) {
+
+            System.err.println("[" + threadName + "] Error getting acquisitions: "
+                    + e.getMessage());
+
             output.println("GET_ACQUISITIONS_ERROR");
         }
     }
 
     /**
-     * Handles the message GET_SIGNAL|patient|acquisitionId. It lets the doctor see the signal
-     * recorded in one monitoring session. The signal is in a file, which has many lines, so the
-     * answer has two parts: first SIGNAL_FILE|N, where N is the number of lines, and then the N
-     * lines of the file. With the number of lines the doctor knows exactly how many lines to read.
+     * Handles the message GET_SIGNAL|patient|acquisitionId. It lets the doctor
+     * see the signal recorded in one acquisition. The signal is in a file,
+     * which has many lines, so the answer has two parts: first SIGNAL_FILE|N,
+     * where N is the number of lines, and then the N lines of the file.
+     * With the number of lines the doctor knows exactly how many lines to read.
      *
-     * For security, the doctor does not send the path of the file. The server obtains it from the
-     * database, and only if the acquisition belongs to that patient. This way the doctor cannot
-     * ask for any other file of the server.
+     * For security, the doctor does not send the path of the file. The server
+     * obtains it from the database using the acquisition identifier and the
+     * Patient object, and only if the acquisition belongs to that patient.
+     * This prevents the doctor from requesting arbitrary file paths.
      *
      * Steps followed by the method:
-     * 1. Splits the message by "|". If it does not have exactly three parts, answers GET_SIGNAL_ERROR.
+     * 1. Splits the message by "|". If it does not have exactly three parts,
+     *    answers GET_SIGNAL_ERROR and finishes.
      * 2. Converts the identifier of the acquisition into a number.
-     * 3. Asks the database for the path of the file of that acquisition and that patient.
-     * 4. If there is no such acquisition, answers GET_SIGNAL_ERROR and finishes.
-     * 5. Reads all the lines of the file.
-     * 6. Sends SIGNAL_FILE|N followed by the N lines of the file.
-     * 7. If the identifier is not a number, or the database or the file fail, writes the error
-     * on the console and answers GET_SIGNAL_ERROR.
+     * 3. Creates a Patient object using the received username.
+     * 4. Asks the database for the file path using the acquisition identifier
+     *    and the Patient object.
+     * 5. If no file path is found, answers GET_SIGNAL_ERROR and finishes.
+     * 6. Reads all the lines of the file.
+     * 7. Sends SIGNAL_FILE|N followed by the N lines of the file.
+     * 8. If the identifier or username is invalid, or the database or the
+     *    file fail, writes the error on the console and answers GET_SIGNAL_ERROR.
      *
-     * @param message    message received from the doctor, with the format GET_SIGNAL|patient|acquisitionId
+     * @param message    message received from the doctor, with the format
+     *                   GET_SIGNAL|patient|acquisitionId
      * @param output     writer used to answer the doctor
      * @param threadName name of the thread, used in the console messages
      */
-    private void handleGetSignal(String message,PrintWriter output,String threadName) {
+    private void handleGetSignal(String message, PrintWriter output, String threadName) {
 
-        String[] parts=message.split("\\|",-1);
+        String[] parts = message.split("\\|", -1);
 
-        if (parts.length!=3) {
+        if (parts.length != 3) {
             output.println("GET_SIGNAL_ERROR");
             return;
         }
 
         try {
-            int acquisitionId=Integer.parseInt(parts[2]);
 
-            String filePath=DatabaseManager.getAcquisitionFilePath(acquisitionId,parts[1]);
+            int acquisitionId = Integer.parseInt(parts[2]);
 
-            if (filePath==null) {
+            Patient patient = new Patient(parts[1]);
+
+            String filePath = DatabaseManager.getAcquisitionFilePath(
+                    acquisitionId, patient);
+
+            if (filePath == null) {
                 output.println("GET_SIGNAL_ERROR");
                 return;
             }
 
-            List<String> lines=PhysiologicalFileManager.readSignalFile(filePath);
+            List<String> lines = PhysiologicalFileManager.readSignalFile(filePath);
 
-            output.println("SIGNAL_FILE|"+lines.size());
-            for (String line:lines) {
+            output.println("SIGNAL_FILE|" + lines.size());
+
+            for (String line : lines) {
                 output.println(line);
             }
 
-        } catch (NumberFormatException | SQLException | IOException e) {
-            System.err.println("["+threadName+"] Error getting signal: "+e.getMessage());
+        } catch (IllegalArgumentException | SQLException | IOException e) {
+
+            System.err.println("[" + threadName + "] Error getting signal: "
+                    + e.getMessage());
+
             output.println("GET_SIGNAL_ERROR");
         }
     }
 
     /**
-     * Handles the message ADD_NOTE|patient|text. It lets the doctor add a clinical comment about
-     * a patient. The note is stored in its own table, together with the doctor, the patient and
-     * the date and time, so the original measurements and symptoms are not modified.
+     * Handles the message ADD_NOTE|patient|text. It lets the authenticated
+     * doctor add a clinical comment about a patient using Doctor and Patient
+     * objects. The note is stored in its own table, together with the doctor,
+     * the patient and the date and time, so the original measurements and
+     * symptoms are not modified.
      *
-     * The text is rejected if it is empty, if it is longer than the maximum length, or if it
-     * contains the character ";", because that character separates the notes when they are sent
-     * back with GET_NOTES.
+     * The text is rejected if it is empty, if it is longer than the maximum
+     * length, or if it contains the character ";", because that character
+     * separates the notes when they are sent back with GET_NOTES.
      *
      * Steps followed by the method:
-     * 1. Splits the message by "|". If it does not have exactly three parts, answers ADD_NOTE_ERROR.
+     * 1. Splits the message by "|". If it does not have exactly three parts,
+     *    answers ADD_NOTE_ERROR and finishes.
      * 2. Removes the spaces at the beginning and at the end of the text.
-     * 3. If the text is empty, too long or contains ";", answers ADD_NOTE_ERROR and finishes.
-     * 4. If the patient does not exist, answers ADD_NOTE_ERROR and finishes.
-     * 5. Stores the note in the database with the doctor who is logged in.
-     * 6. Writes on the console who added the note and answers ADD_NOTE_OK.
-     * 7. If the database fails, writes the error on the console and answers ADD_NOTE_ERROR.
+     * 3. If the text is empty, too long or contains ";", answers
+     *    ADD_NOTE_ERROR and finishes.
+     * 4. Creates a Patient object using the received username.
+     * 5. Checks if the patient exists in the database. If not, answers
+     *    ADD_NOTE_ERROR and finishes.
+     * 6. Stores the note in the database using the authenticated Doctor
+     *    object, the Patient object and the text of the note.
+     * 7. Writes on the console who added the note and answers ADD_NOTE_OK.
+     * 8. If the database fails or the username is invalid, writes the error
+     *    on the console and answers ADD_NOTE_ERROR.
      *
-     * @param message    message received from the doctor, with the format ADD_NOTE|patient|text
+     * @param message    message received from the doctor, with the format
+     *                   ADD_NOTE|patient|text
      * @param output     writer used to answer the doctor
      * @param threadName name of the thread, used in the console messages
      */
-    private void handleAddNote(String message,PrintWriter output,String threadName) {
+    private void handleAddNote(String message, PrintWriter output, String threadName) {
 
-        String[] parts=message.split("\\|",-1);
+        String[] parts = message.split("\\|", -1);
 
-        if (parts.length!=3) {
+        if (parts.length != 3) {
             output.println("ADD_NOTE_ERROR");
             return;
         }
 
-        String note=parts[2].trim();
+        String note = parts[2].trim();
 
-        if (note.isEmpty()||note.length()>MAX_NOTE_LENGTH||note.contains(";")) {
+        if (note.isEmpty() || note.length() > MAX_NOTE_LENGTH || note.contains(";")) {
             output.println("ADD_NOTE_ERROR");
             return;
         }
 
         try {
-            if (!DatabaseManager.patientExists(parts[1])) {
+
+            Patient patient = new Patient(parts[1]);
+
+            if (!DatabaseManager.patientExists(patient)) {
                 output.println("ADD_NOTE_ERROR");
                 return;
             }
 
-            DatabaseManager.addNote(doctorUsername,parts[1],note);
-            System.out.println("["+threadName+"] Note added by "+doctorUsername+" about "+parts[1]+".");
+            DatabaseManager.addNote(currentDoctor, patient, note);
+
+            System.out.println("[" + threadName + "] Note added by "
+                    + currentDoctor.getUsername() + " about "
+                    + patient.getUsername() + ".");
+
             output.println("ADD_NOTE_OK");
 
-        } catch (SQLException e) {
-            System.err.println("["+threadName+"] Error adding note: "+e.getMessage());
+        } catch (SQLException | IllegalArgumentException e) {
+
+            System.err.println("[" + threadName + "] Error adding note: "
+                    + e.getMessage());
+
             output.println("ADD_NOTE_ERROR");
         }
     }
 
     /**
-     * Handles the message GET_NOTES|patient. It lets the doctor review the notes written about a
-     * patient, with the date and time of each one. The answer is NOTES_LIST| followed by the notes
-     * separated by ";". Each record has the date and time, the doctor and the text, separated by ",".
+     * Handles the message GET_NOTES|patient. It creates a Patient object
+     * and lets the doctor review all the clinical notes written about
+     * that patient. The answer is NOTES_LIST| followed by the records
+     * separated by ";". Each record contains the date, the username of
+     * the doctor who wrote the note and its content, separated by ",".
      *
      * Steps followed by the method:
      * 1. Splits the message by "|".
-     * 2. If the message does not have exactly two parts, or the patient does not exist,
-     * answers GET_NOTES_ERROR and finishes.
-     * 3. Asks the database for the notes of the patient.
-     * 4. Joins the records and sends NOTES_LIST|record1;record2.
-     * 5. If the database fails, writes the error on the console and answers GET_NOTES_ERROR.
+     * 2. If the message does not have exactly two parts, answers
+     *    GET_NOTES_ERROR and finishes.
+     * 3. Creates a Patient object using the received username.
+     * 4. Checks if the patient exists in the database. If not, answers
+     *    GET_NOTES_ERROR and finishes.
+     * 5. Asks the database for the notes using the Patient object.
+     * 6. Joins the records and sends NOTES_LIST|record1;record2.
+     * 7. If the database fails or the username is invalid, writes the error
+     *    on the console and answers GET_NOTES_ERROR.
      *
-     * @param message    message received from the doctor, with the format GET_NOTES|patient
+     * @param message    message received from the doctor, with the format
+     *                   GET_NOTES|patient
      * @param output     writer used to answer the doctor
      * @param threadName name of the thread, used in the console messages
      */
-    private void handleGetNotes(String message,PrintWriter output,String threadName) {
+    private void handleGetNotes(String message, PrintWriter output, String threadName) {
 
-        String[] parts=message.split("\\|",-1);
+        String[] parts = message.split("\\|", -1);
 
         try {
-            if (parts.length!=2||!DatabaseManager.patientExists(parts[1])) {
+
+            if (parts.length != 2) {
                 output.println("GET_NOTES_ERROR");
                 return;
             }
 
-            output.println("NOTES_LIST|"+joinRecords(DatabaseManager.getNotes(parts[1])));
+            Patient patient = new Patient(parts[1]);
 
-        } catch (SQLException e) {
-            System.err.println("["+threadName+"] Error getting notes: "+e.getMessage());
+            if (!DatabaseManager.patientExists(patient)) {
+                output.println("GET_NOTES_ERROR");
+                return;
+            }
+
+            output.println("NOTES_LIST|"
+                    + joinRecords(DatabaseManager.getNotes(patient)));
+
+        } catch (SQLException | IllegalArgumentException e) {
+
+            System.err.println("[" + threadName + "] Error getting notes: "
+                    + e.getMessage());
+
             output.println("GET_NOTES_ERROR");
         }
     }
     /**
-     * Handles the message GET_ACTIVE_SIGNAL|patient. Streams the latest recorded lines of an
-     * active monitoring session so the doctor can visualize ECG and EMG in real time.
+     * Handles the message GET_ACTIVE_SIGNAL|patient. It retrieves the
+     * latest recorded lines of an active acquisition so the doctor
+     * can visualize ECG and EMG in real time.
+     *
+     * Steps followed by the method:
+     * 1. Splits the message by "|".
+     * 2. If the message does not have exactly two parts, answers
+     *    GET_ACTIVE_SIGNAL_ERROR and finishes.
+     * 3. Creates a Patient object using the received username.
+     * 4. Asks the database for the active acquisition file path.
+     * 5. If there is no active acquisition, answers NO_ACTIVE_SIGNAL
+     *    and finishes.
+     * 6. Reads all the lines of the file.
+     * 7. Sends ACTIVE_SIGNAL_FILE|N followed by the N lines.
+     * 8. If the username is invalid, or the database or file fail,
+     *    writes the error on the console and answers
+     *    GET_ACTIVE_SIGNAL_ERROR.
+     *
+     * @param message    message received from the doctor, with the format
+     *                   GET_ACTIVE_SIGNAL|patient
+     * @param output     writer used to answer the doctor
+     * @param threadName name of the thread, used in the console messages
      */
     private void handleGetActiveSignal(String message,PrintWriter output,String threadName) {
 
@@ -441,7 +566,8 @@ public class DoctorHandler implements Runnable {
         }
 
         try {
-            String filePath=DatabaseManager.getActiveAcquisitionFilePath(parts[1]);
+            Patient pat=new Patient(parts[1]);
+            String filePath=DatabaseManager.getActiveAcquisitionFilePath(pat);
 
             if (filePath==null) {
                 output.println("NO_ACTIVE_SIGNAL");
@@ -455,7 +581,7 @@ public class DoctorHandler implements Runnable {
                 output.println(line);
             }
 
-        } catch (SQLException | IOException e) {
+        } catch (SQLException | IOException | IllegalArgumentException e) {
             System.err.println("["+threadName+"] Error getting active signal: "+e.getMessage());
             output.println("GET_ACTIVE_SIGNAL_ERROR");
         }

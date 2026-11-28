@@ -161,8 +161,7 @@ public class PatientHandler implements Runnable {
 
             Patient patient = new Patient(parts[1]);
 
-            DatabaseManager.registerPatient(
-                    patient.getUsername(), parts[2]);
+            DatabaseManager.registerPatient(patient, parts[2]);
 
             return "REGISTER_OK";
 
@@ -191,15 +190,13 @@ public class PatientHandler implements Runnable {
 
             Patient patient = new Patient(parts[1]);
 
-            boolean valid = DatabaseManager.validateLogin(
-                    patient.getUsername(), parts[2]);
+            boolean valid = DatabaseManager.validateLogin(patient, parts[2]);
 
             if (!valid) {
                 return "LOGIN_ERROR";
             }
 
-            sessionId = DatabaseManager.createSession(
-                    patient.getUsername());
+            sessionId = DatabaseManager.createSession(patient);
 
             currentPatient = patient;
 
@@ -270,13 +267,7 @@ public class PatientHandler implements Runnable {
 
             Symptoms symptoms = new Symptoms(selected);
 
-            DatabaseManager.saveSymptoms(
-                    currentPatient.getUsername(),
-                    sessionId,
-                    symptoms.isDaytimeSleepiness(),
-                    symptoms.isMorningHeadache(),
-                    symptoms.isNighttimeAwakenings(),
-                    symptoms.isNonRestorativeSleep());
+            DatabaseManager.saveSymptoms(currentPatient, sessionId, symptoms);
 
             System.out.println("Symptoms saved successfully.");
 

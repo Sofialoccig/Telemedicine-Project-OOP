@@ -4,6 +4,7 @@ package server.network;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import server.database.DatabaseManager;
+import server.models.Patient;
 
 import java.io.*;
 import java.net.*;
@@ -21,7 +22,8 @@ public class PatientHandlerTest {
     @BeforeAll
     static void prepareDatabase() throws Exception {
         DatabaseManager.createTables();
-        DatabaseManager.registerPatient(USERNAME, PASSWORD);
+        Patient patient = new Patient(USERNAME);
+        DatabaseManager.registerPatient(patient, PASSWORD);
     }
 
     // Reusable connection for integration tests

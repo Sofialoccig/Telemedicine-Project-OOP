@@ -1,6 +1,7 @@
 package server;
 
 import server.database.DatabaseManager;
+import server.models.Doctor;
 import server.network.PatientHandler;
 
 import java.io.*;
@@ -56,10 +57,11 @@ public class HospitalServer {
         }
 
         try {
-            DatabaseManager.registerDoctor(username, password);
+            Doctor doc=new Doctor(username);
+            DatabaseManager.registerDoctor(doc, password);
             return "Doctor " + username + " has been created.";
 
-        } catch (SQLException e) {
+        } catch (SQLException | IllegalArgumentException e) {
             return "The doctor could not be created (the username may already exist): "
                     + e.getMessage();
         }
