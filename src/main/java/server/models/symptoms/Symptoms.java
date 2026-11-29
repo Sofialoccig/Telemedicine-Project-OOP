@@ -1,7 +1,5 @@
 package server.models.symptoms;
 
-
-
 import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;

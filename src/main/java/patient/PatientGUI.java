@@ -465,6 +465,51 @@ public class PatientGUI extends JFrame {
     }
 
     /**
+     * Validates patient authentication credentials.
+     *
+     * Username validation is delegated to the Patient model.
+     * Password validation ensures compatibility with the
+     * text-based communication protocol.
+     *
+     * @param username patient username
+     * @param password patient password
+     * @return validation error message or null if valid
+     */
+    private static String validateCredentials(
+            String username, String password) {
+
+        if (username == null || username.isBlank()) {
+            return "Username cannot be empty";
+        }
+
+        if (password == null || password.isEmpty()) {
+            return "Password cannot be empty";
+        }
+
+        if (username.contains("|") || password.contains("|")) {
+
+            return "Username and password cannot contain the character: |";
+        }
+
+        if (username.chars().anyMatch(Character::isISOControl)
+                || password.chars().anyMatch(Character::isISOControl)) {
+
+            return "Credentials cannot contain control characters";
+        }
+
+        try {
+
+            new Patient(username);
+
+        } catch (IllegalArgumentException ex) {
+
+            return "Invalid username";
+        }
+
+        return null;
+    }
+
+    /**
      * Handles registration and authentication.
      *
      * Network operations are performed in a background
@@ -485,7 +530,7 @@ public class PatientGUI extends JFrame {
                 new String(passwordField.getPassword());
 
         String validationError =
-                PatientApp.validateCredentials(
+                validateCredentials(
                         username, password);
 
         if (validationError != null) {
