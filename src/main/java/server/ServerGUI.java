@@ -21,8 +21,11 @@ import server.network.DoctorHandler;
 
 public class ServerGUI extends JFrame {
 
-    private static final int PORT = 8080;
-    private static final int DOCTOR_PORT = 8081;
+    private static final int DEFAULT_PATIENT_PORT = 8080;
+    private static final int DEFAULT_DOCTOR_PORT = 8081;
+
+    private JTextField patientPortField;
+    private JTextField doctorPortField;
     private static final String ADMIN_PASSWORD = System.getenv("TELEMEDICINE_ADMIN_PASSWORD");
 
     private volatile boolean running = false;
@@ -37,23 +40,20 @@ public class ServerGUI extends JFrame {
     private JTextArea logArea;
     private Timer refreshTimer;
     /**
-     * Creates the graphical interface of the hospital server. It configures the window, builds
-     * the panel with the status of the server, the number of active patients and the buttons to
-     * start and shut down the server, and the panel with the activity log. It also starts a
-     * timer that updates the number of active patients, and redirects the console output to the log.
+     * Creates the graphical interface of the hospital server.
      *
      * Steps followed by the constructor:
-     * 1. Sets the title, the size and the position of the window, and that it is not closed automatically.
-     * 2. Builds the top panel with the status, the active patients counter and the Start and
-     *    Shutdown buttons.
-     * 3. Builds the central panel with the activity log.
-     * 4. Starts a timer that updates the number of active patients every 500 milliseconds.
-     * 5. Adds a listener that shuts down the server safely when the window is closed.
-     * 6. Redirects System.out and System.err to the activity log of the window.
+     * 1. Configures the main application window.
+     * 2. Creates the server status and active connections indicators.
+     * 3. Creates the patient and doctor port configuration fields
+     *    with their default values.
+     * 4. Creates the server administration buttons.
+     * 5. Creates the server activity log.
+     * 6. Configures the graphical components and their event listeners.
      */
     public ServerGUI() {
         setTitle("Telemedicine System - Hospital Server");
-        setSize(580, 440);
+        setSize(750, 500);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(10, 10));
@@ -90,6 +90,23 @@ public class ServerGUI extends JFrame {
 
         topPanel.add(infoPanel, BorderLayout.WEST);
         topPanel.add(buttonPanel, BorderLayout.EAST);
+
+        JPanel portPanel = new JPanel(
+                new FlowLayout(FlowLayout.LEFT, 10, 5));
+
+        patientPortField = new JTextField(
+                String.valueOf(DEFAULT_PATIENT_PORT), 6);
+
+        doctorPortField = new JTextField(
+                String.valueOf(DEFAULT_DOCTOR_PORT), 6);
+
+        portPanel.add(new JLabel("Patient port:"));
+        portPanel.add(patientPortField);
+
+        portPanel.add(new JLabel("Doctor port:"));
+        portPanel.add(doctorPortField);
+
+        topPanel.add(portPanel, BorderLayout.SOUTH);
 
         // Center panel: Server log
         JPanel logPanel = new JPanel(new BorderLayout());
@@ -187,88 +204,199 @@ public class ServerGUI extends JFrame {
         };
     }
     /**
-     * Starts the hospital server from the graphical interface. It initializes the database,
-     * checks that the administrator password is configured, updates the window and starts a
-     * thread that accepts the connections of the patients, attending each of them in a
-     * separate thread.
+     * Starts the hospital server using the communication ports
+     * selected by the administrator.
      *
      * Steps followed by the method:
-     * 1. Creates the tables of the database. If it fails, shows an error and the server does not start.
-     * 2. Checks that the administrator password is configured. If not, shows an error and the
-     *    server does not start.
-     * 3. Disables the Start button, enables the Shutdown button and shows the status as running.
-     * 4. In a separate thread, creates the server socket and waits for patients to connect.
-     * 5. For each patient that connects, counts it as an active client and starts a new
-     *    PatientHandler in a separate thread.
-     * 6. If the server socket is closed, shows that the server has been turned off or the network error.
-     * 7. When the server stops, shows the status as stopped and restores the buttons.
-     * 8. Starts a thread that accepts the connections of the doctors, and enables the Create
-     *    Doctor button while the server is running.
+     * 1. Validates the patient and doctor communication ports.
+     * 2. Initializes the database.
+     * 3. Checks that the administrator password is configured.
+     * 4. Opens both server sockets.
+     * 5. Updates the graphical interface and disables port editing.
+     * 6. Starts a background thread to accept doctor connections.
+     * 7. Starts a background thread to accept patient connections.
+     * 8. Restores the graphical interface when the server stops.
      */
     private void startServer() {
-        // 1. Initialize database
+
+        final int patientPort;
+        final int doctorPort;
+
+        // 1. Validate communication ports
         try {
-            DatabaseManager.createTables();
-            log("Database initialized successfully.");
-        } catch (SQLException e) {
-            log("Error initializing database: " + e.getMessage());
-            JOptionPane.showMessageDialog(this,
-                    "Error initializing database: " + e.getMessage(),
-                    "Database Error", JOptionPane.ERROR_MESSAGE);
+
+            patientPort = Integer.parseInt(
+                    patientPortField.getText().trim());
+
+            doctorPort = Integer.parseInt(
+                    doctorPortField.getText().trim());
+
+            if (patientPort < 1 || patientPort > 65535
+                    || doctorPort < 1 || doctorPort > 65535) {
+
+                throw new NumberFormatException();
+            }
+
+        } catch (NumberFormatException e) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Ports must be numbers between 1 and 65535.",
+                    "Invalid Ports",
+                    JOptionPane.WARNING_MESSAGE);
+
             return;
         }
 
-        // 2. Check admin password environment variable
-        if (ADMIN_PASSWORD == null || ADMIN_PASSWORD.isBlank()) {
-            String msg = "ERROR: TELEMEDICINE_ADMIN_PASSWORD environment variable is not configured.";
-            log(msg);
-            JOptionPane.showMessageDialog(this, msg, "Configuration Error", JOptionPane.ERROR_MESSAGE);
+        if (patientPort == doctorPort) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Patient and doctor ports must be different.",
+                    "Invalid Ports",
+                    JOptionPane.WARNING_MESSAGE);
+
             return;
         }
+
+        // 2. Initialize database
+        try {
+
+            DatabaseManager.createTables();
+
+            log("Database initialized successfully.");
+
+        } catch (SQLException e) {
+
+            log("Error initializing database: " + e.getMessage());
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Error initializing database: " + e.getMessage(),
+                    "Database Error",
+                    JOptionPane.ERROR_MESSAGE);
+
+            return;
+        }
+
+        // 3. Check administrator password
+        if (ADMIN_PASSWORD == null || ADMIN_PASSWORD.isBlank()) {
+
+            String msg = "ERROR: TELEMEDICINE_ADMIN_PASSWORD "
+                    + "environment variable is not configured.";
+
+            log(msg);
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    msg,
+                    "Configuration Error",
+                    JOptionPane.ERROR_MESSAGE);
+
+            return;
+        }
+
+        // 4. Open both server sockets
+        try {
+
+            serverSocket = new ServerSocket(patientPort);
+            doctorServerSocket = new ServerSocket(doctorPort);
+
+        } catch (IOException e) {
+
+            closeServerSockets();
+
+            log("Unable to start server: " + e.getMessage());
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Unable to open server ports: " + e.getMessage(),
+                    "Server Error",
+                    JOptionPane.ERROR_MESSAGE);
+
+            return;
+        }
+
+        // 5. Update graphical interface
+        running = true;
 
         startButton.setEnabled(false);
         shutdownButton.setEnabled(true);
         createDoctorButton.setEnabled(true);
-        running = true;
 
-        statusLabel.setText("Status: Running (patients: " + PORT + ", doctors: " + DOCTOR_PORT + ")");
+        patientPortField.setEnabled(false);
+        doctorPortField.setEnabled(false);
+
+        statusLabel.setText(
+                "Status: Running (patients: " + patientPort
+                        + ", doctors: " + doctorPort + ")");
+
         statusLabel.setForeground(new Color(0, 140, 60));
-        // Accept doctors in a background thread
+
+        log("Server started successfully.");
+        log("Patient port: " + patientPort);
+        log("Doctor port: " + doctorPort);
+
+        // 6. Accept doctors in a background thread
         new Thread(this::acceptDoctors).start();
-        // 3. Accept clients in a background thread
+
+        // 7. Accept patients in a background thread
         new Thread(() -> {
+
             try {
-                serverSocket = new ServerSocket(PORT);
-                log("Server started on port " + PORT + ". Waiting for patients...");
+
+                log("Waiting for patients...");
 
                 while (running) {
-                    Socket patientSocket = serverSocket.accept();
-                    HospitalServer.activeClients.incrementAndGet();
-                    log("Patient connected from " + patientSocket.getInetAddress());
 
-                    PatientHandler handler = new PatientHandler(patientSocket);
+                    Socket patientSocket = serverSocket.accept();
+
+                    HospitalServer.activeClients.incrementAndGet();
+
+                    log("Patient connected from "
+                            + patientSocket.getInetAddress());
+
+                    PatientHandler handler =
+                            new PatientHandler(patientSocket);
+
                     new Thread(handler).start();
                 }
 
             } catch (SocketException e) {
+
                 if (!running) {
+
                     log("Server has been turned off.");
+
                 } else {
+
                     log("Server network error: " + e.getMessage());
                 }
+
             } catch (IOException e) {
+
                 log("Server error: " + e.getMessage());
+
             } finally {
+
                 running = false;
+
                 closeServerSockets();
+
                 SwingUtilities.invokeLater(() -> {
+
                     statusLabel.setText("Status: Stopped");
                     statusLabel.setForeground(new Color(180, 40, 40));
+
                     startButton.setEnabled(true);
                     shutdownButton.setEnabled(false);
                     createDoctorButton.setEnabled(false);
+
+                    patientPortField.setEnabled(true);
+                    doctorPortField.setEnabled(true);
                 });
             }
+
         }).start();
     }
     /**
@@ -310,7 +438,7 @@ public class ServerGUI extends JFrame {
         if (active > 0) {
             int confirm = JOptionPane.showConfirmDialog(
                     this,
-                    "There are " + active + " connected patient(s).\nDo you want to shut down the server anyway?",
+                    "There are still " + active + " active connection(s).\nDo you want to shut down the server anyway?",
                     "Active Patients Warning",
                     JOptionPane.YES_NO_OPTION,
                     JOptionPane.WARNING_MESSAGE
@@ -329,22 +457,21 @@ public class ServerGUI extends JFrame {
         System.exit(0);
     }
     /**
-     * Accepts the connections of the doctors. It is executed in its own thread, because the
-     * thread that accepts the patients is busy waiting for them. Each doctor is attended in a
-     * separate thread.
+     * Accepts incoming doctor connections using the previously
+     * initialized doctor server socket.
      *
      * Steps followed by the method:
-     * 1. Creates the server socket of the doctors in the doctor port.
-     * 2. Waits for a doctor to connect.
-     * 3. For each doctor that connects, counts it as an active client and starts a new
-     *    DoctorHandler in a separate thread.
-     * 4. If the server socket is closed, shows that the doctor port has been closed or the
-     *    network error.
+     * 1. Displays the port on which doctor connections are accepted.
+     * 2. Waits for incoming doctor connections while the server is running.
+     * 3. Increments the active connections counter when a doctor connects.
+     * 4. Creates a DoctorHandler for each connected doctor.
+     * 5. Starts a separate thread to handle each doctor connection.
+     * 6. Handles socket closure and network errors.
      */
     private void acceptDoctors() {
         try {
-            doctorServerSocket = new ServerSocket(DOCTOR_PORT);
-            log("Doctors can connect on port " + DOCTOR_PORT + ".");
+            log("Waiting for doctors on port "
+                    + doctorServerSocket.getLocalPort() + ".");
 
             while (running) {
                 Socket doctorSocket = doctorServerSocket.accept();

@@ -17,6 +17,9 @@ public class HospitalServer {
     private static final String ADMIN_PASSWORD =
             System.getenv("TELEMEDICINE_ADMIN_PASSWORD");
 
+    private static final int DEFAULT_PATIENT_PORT = 8080;
+    private static final int DEFAULT_DOCTOR_PORT = 8081;
+
     // Counter for connected patients
     public static AtomicInteger activeClients = new AtomicInteger(0);
 
@@ -68,24 +71,23 @@ public class HospitalServer {
     }
 
     /**
-     * Accepts the connections of the doctors. It is executed in its own thread, because the main
-     * thread is busy accepting the patients. Each doctor is attended in a separate thread.
+     * Accepts incoming doctor connections using the previously
+     * initialized doctor server socket.
+     * It runs in a separate thread from the patient connection loop.
      *
      * Steps followed by the method:
-     * 1. Creates the server socket of the doctors in the given port.
-     * 2. Waits for a doctor to connect.
-     * 3. For each doctor that connects, counts it as an active client and starts a new
-     *    DoctorHandler in a separate thread.
-     * 4. If the server socket is closed, it shows that the doctor port has been closed. Other
-     *    network errors are shown on the console.
+     * 1. Displays the port on which doctor connections are accepted.
+     * 2. Waits for incoming doctor connections while the server is running.
+     * 3. Increments the active connections counter when a doctor connects.
+     * 4. Creates a DoctorHandler for each connected doctor.
+     * 5. Starts a separate thread to handle each doctor connection.
+     * 6. Handles socket closure and network errors.
      *
-     * @param doctorPort port where the doctors connect
+     * @param doctorPort port where doctor connections are accepted
      */
     private static void acceptDoctors(int doctorPort) {
 
         try {
-
-            doctorServerSocket = new ServerSocket(doctorPort);
 
             System.out.println("Doctors can connect on port " + doctorPort);
 
@@ -124,6 +126,47 @@ public class HospitalServer {
             );
         }
     }
+
+    /**
+     * Requests a communication port from the administrator.
+     * If no value is entered, the default port is used.
+     *
+     * @param scanner scanner used to read administrator input
+     * @param label description of the requested port
+     * @param defaultPort default port value
+     * @return valid communication port
+     */
+    private static int readPort(
+            Scanner scanner, String label, int defaultPort) {
+
+        while (true) {
+
+            System.out.print(label
+                    + " [default: " + defaultPort + "]: ");
+
+            String input = scanner.nextLine().trim();
+
+            if (input.isEmpty()) {
+                return defaultPort;
+            }
+
+            try {
+
+                int port = Integer.parseInt(input);
+
+                if (port >= 1 && port <= 65535) {
+                    return port;
+                }
+
+            } catch (NumberFormatException e) {
+                // Invalid numeric input
+            }
+
+            System.out.println(
+                    "Invalid port. Enter a number between 1 and 65535.");
+        }
+    }
+
     /**
      * Main method of the hospital server. It initializes the database, starts a thread that lets
      * the administrator shut down the server from the console, and accepts the connections of the
@@ -148,8 +191,35 @@ public class HospitalServer {
      */
     public static void main(String[] args) {
 
-        int port = 8080;
-        int doctorPort = 8081;
+        Scanner scanner = new Scanner(System.in);
+
+        System.out.println("""
+            ==================================================
+                      OSA TELEMEDICINE SYSTEM
+                          HOSPITAL SERVER
+            ==================================================
+            """);
+
+        int port = readPort(
+                scanner, "Enter patient port", DEFAULT_PATIENT_PORT);
+
+        int selectedDoctorPort;
+
+        do {
+
+            selectedDoctorPort = readPort(
+                    scanner, "Enter doctor port", DEFAULT_DOCTOR_PORT);
+
+            if (selectedDoctorPort == port) {
+                System.out.println(
+                        "Patient and doctor ports must be different.");
+            }
+
+        } while (selectedDoctorPort == port);
+
+        final int doctorPort = selectedDoctorPort;
+
+        System.out.println("\nInitializing server...");
 
         // Create database tables if they do not exist
         try {
@@ -168,13 +238,40 @@ public class HospitalServer {
             return;
         }
 
+        try {
+
+            serverSocket = new ServerSocket(port);
+            doctorServerSocket = new ServerSocket(doctorPort);
+
+        } catch (IOException e) {
+
+            System.err.println(
+                    "Unable to start server: " + e.getMessage());
+
+            try {
+
+                if (serverSocket != null) {
+                    serverSocket.close();
+                }
+
+                if (doctorServerSocket != null) {
+                    doctorServerSocket.close();
+                }
+
+            } catch (IOException closeError) {
+
+                System.err.println(
+                        "Error closing sockets: " + closeError.getMessage());
+            }
+
+            return;
+        }
+
         // Admin thread
         Thread adminThread = new Thread(new Runnable() {
 
             @Override
             public void run() {
-
-                Scanner scanner = new Scanner(System.in);
 
                 while (running) {
 
@@ -283,15 +380,19 @@ public class HospitalServer {
         // Main server
         try {
 
-            serverSocket = new ServerSocket(port);
+            System.out.println("\nServer started successfully.");
+            System.out.println("Patient port: " + port);
+            System.out.println("Doctor port: " + doctorPort);
 
-            System.out.println("Server started on port " + port);
-            System.out.println(
-                    "Type 'shutdown' in console at any moment to close server."
-            );
-            System.out.println(
-                    "Type 'createdoctor' in console to create the account of a doctor."
-            );
+            System.out.println("""
+
+        --------------- AVAILABLE COMMANDS ---------------
+          createdoctor  - Create a new doctor account
+          shutdown      - Shut down the hospital server
+        --------------------------------------------------
+
+        Waiting for incoming connections...
+        """);
 
             while (running) {
 
