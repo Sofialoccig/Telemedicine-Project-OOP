@@ -23,17 +23,26 @@ public class DoctorApp {
     private static final int MAX_LOGIN_ATTEMPTS=3;
 
     /**
-     * Main method of the doctor application. It shows a connection menu that lets the doctor
-     * connect or reconnect manually to the hospital server. If the connection fails or is
-     * interrupted, the application returns to the connection menu instead of closing. The
-     * application terminates when the doctor chooses to exit or finishes a session.
+     * Main method of the doctor application. It shows a connection menu that lets
+     * the doctor connect or reconnect manually to the hospital server.
+     * Before each connection attempt, the doctor can specify the server
+     * address and communication port.
      *
-     * @param args command line arguments: optionally the IP and port of the server
+     * If the connection fails or is interrupted, the application returns
+     * to the connection menu instead of closing. The application terminates
+     * when the doctor chooses to exit or finishes a session.
+     *
+     * Steps followed by the method:
+     * 1. Creates a scanner to read console input.
+     * 2. Displays the connection menu.
+     * 3. Requests the server address and port if the doctor chooses to connect.
+     * 4. Runs the doctor session using the selected connection parameters.
+     * 5. Returns to the connection menu if the connection fails or is interrupted.
+     * 6. Closes the scanner when the application terminates.
+     *
+     * @param args command line arguments (not used)
      */
     public static void main(String[] args) {
-
-        String ip=readIp(args);
-        int port=readPort(args);
 
         Scanner scanner=new Scanner(System.in);
 
@@ -46,7 +55,12 @@ public class DoctorApp {
                 if (option.equals("0")) {
                     running=false;
                 } else if (option.equals("1")) {
+
+                    String ip=readIp(scanner);
+                    int port=readPort(scanner);
+
                     running=!runSession(ip,port,scanner);
+
                 } else {
                     System.out.println("Invalid option. Try again.");
                 }
@@ -60,33 +74,62 @@ public class DoctorApp {
     }
 
     /**
-     * Gets the IP of the server from the arguments of the program.
+     * Requests the hospital server address from the doctor.
+     * If no address is entered, the default address is used.
      *
-     * @param args command line arguments
-     * @return the IP given as first argument, or the default one if there is none
+     * @param scanner scanner used to read the console
+     * @return the selected server address, or the default address
+     *         if no value is entered
      */
-    private static String readIp(String[] args) {
-        return args.length>0?args[0]:DEFAULT_IP;
+    private static String readIp(Scanner scanner) {
+
+        System.out.print("Server address ["+DEFAULT_IP+"]: ");
+
+        String ip=scanner.nextLine().trim();
+
+        return ip.isEmpty()?DEFAULT_IP:ip;
     }
 
     /**
-     * Gets the port of the server from the arguments of the program. If the second argument is
-     * not a valid number, it shows a message and uses the default port.
+     * Requests the doctor communication port from the doctor.
+     * If no port is entered, the default port is used.
+     * If the entered port is invalid, the request is repeated.
      *
-     * @param args command line arguments
-     * @return the port given as second argument, or the default one if there is none or is not valid
+     * Steps followed by the method:
+     * 1. Asks for the server communication port.
+     * 2. Returns the default port if no value is entered.
+     * 3. Converts the entered value into an integer.
+     * 4. Checks that the port is between 1 and 65535.
+     * 5. Returns the port if it is valid or repeats the request otherwise.
+     *
+     * @param scanner scanner used to read the console
+     * @return the selected valid communication port
      */
-    private static int readPort(String[] args) {
+    private static int readPort(Scanner scanner) {
 
-        if (args.length>1) {
-            try {
-                return Integer.parseInt(args[1]);
-            } catch (NumberFormatException ex) {
-                System.out.println("Invalid port. Using "+DEFAULT_PORT+".");
+        while (true) {
+
+            System.out.print("Server port ["+DEFAULT_PORT+"]: ");
+
+            String portInput=scanner.nextLine().trim();
+
+            if (portInput.isEmpty()) {
+                return DEFAULT_PORT;
             }
-        }
 
-        return DEFAULT_PORT;
+            try {
+                int port=Integer.parseInt(portInput);
+
+                if (port>=1&&port<=65535) {
+                    return port;
+                }
+
+            } catch (NumberFormatException ex) {
+                // Invalid input.
+            }
+
+            System.out.println("Invalid port. Enter a number between 1 and 65535.");
+        }
     }
 
     /**
