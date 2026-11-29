@@ -10,6 +10,11 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
 import java.util.Locale;
+import doctor.model.Doctor;
+import doctor.model.Patient;
+import doctor.model.symptoms.SymptomType;
+import doctor.model.symptoms.Symptoms;
+
 
 public class DoctorGUI extends JFrame {
 
@@ -29,7 +34,7 @@ public class DoctorGUI extends JFrame {
 
     // Dashboard components
     private JLabel welcomeLabel;
-    private JComboBox<String> patientCombo;
+    private JComboBox<Patient> patientCombo;
     private JButton refreshPatientsButton;
     private JButton disconnectButton;
 
@@ -213,6 +218,14 @@ public class DoctorGUI extends JFrame {
         String user = usernameField.getText().trim();
         String pass = new String(passwordField.getPassword());
 
+        Doctor doctor;
+        try {
+            doctor = new Doctor(user);
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
         int port;
         try {
             port = Integer.parseInt(portField.getText().trim());
@@ -228,9 +241,9 @@ public class DoctorGUI extends JFrame {
                 client.connect(ip, port);
                 connected = true;
 
-                if (client.login(user, pass)) {
+                if (client.login(doctor.getUsername(), pass)) {
                     SwingUtilities.invokeLater(() -> {
-                        welcomeLabel.setText("Doctor: " + user);
+                        welcomeLabel.setText("Doctor: " + doctor.getUsername());
                         cardLayout.show(mainPanel, "DASHBOARD");
                     });
                     loadPatients();
@@ -252,10 +265,10 @@ public class DoctorGUI extends JFrame {
     private void loadPatients() {
         new Thread(() -> {
             try {
-                List<String> patients = client.listPatients();
+                List<Patient> patients = client.listPatients();
                 SwingUtilities.invokeLater(() -> {
                     patientCombo.removeAllItems();
-                    for (String p : patients) {
+                    for (Patient p : patients) {
                         patientCombo.addItem(p);
                     }
                     if (!patients.isEmpty()) {
@@ -270,8 +283,9 @@ public class DoctorGUI extends JFrame {
     }
 
     private void loadPatientHistory() {
-        String patient = (String) patientCombo.getSelectedItem();
-        if (patient == null) return;
+        Patient selected = (Patient) patientCombo.getSelectedItem();
+        if (selected == null) return;
+        String patient = selected.getUsername();
 
         new Thread(() -> {
             try {
@@ -285,11 +299,13 @@ public class DoctorGUI extends JFrame {
                     sb.append("No symptoms reported.\n");
                 } else {
                     for (String[] s : symptoms) {
-                        sb.append(DoctorClient.formatDateTime(s[0]))
-                                .append(" | Sleepiness: ").append(s[1])
-                                .append(" | Headache: ").append(s[2])
-                                .append(" | Awakenings: ").append(s[3])
-                                .append(" | Non-restorative: ").append(s[4]).append("\n");
+                        Symptoms parsed = DoctorClient.toSymptoms(s);
+                        sb.append(DoctorClient.formatDateTime(s[0]));
+                        for (SymptomType type : SymptomType.values()) {
+                            sb.append(" | ").append(type.getDisplayName()).append(": ")
+                                    .append(parsed.hasSymptom(type) ? "yes" : "no");
+                        }
+                        sb.append("\n");
                     }
                 }
 
@@ -330,9 +346,10 @@ public class DoctorGUI extends JFrame {
     }
 
     private void handleAddNote() {
-        String patient = (String) patientCombo.getSelectedItem();
+        Patient selected = (Patient) patientCombo.getSelectedItem();
+        if (selected == null) return;
+        String patient = selected.getUsername();
         String text = noteField.getText();
-        if (patient == null) return;
 
         addNoteButton.setEnabled(false);
 
@@ -351,11 +368,13 @@ public class DoctorGUI extends JFrame {
     }
 
     private void startLiveMonitoring() {
-        String patient = (String) patientCombo.getSelectedItem();
-        if (patient == null) {
+        Patient selected = (Patient) patientCombo.getSelectedItem();
+        if (selected == null) {
             JOptionPane.showMessageDialog(this, "Please select a patient first.", "No Patient", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        String patient = selected.getUsername();
+
 
         startLiveButton.setEnabled(false);
         stopLiveButton.setEnabled(true);
