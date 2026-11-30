@@ -45,7 +45,7 @@ This project is an educational prototype and is not intended for clinical diagno
 
 Both ports can be changed before starting the server; they must be different, available and between 1 and 65535. Each connection is handled in its own thread (`PatientHandler` and `DoctorHandler`), so a client failure does not stop the server or affect other clients.
 
-The server uses the custom text-based protocol of the project (UTF-8, newline-delimited messages, pipe-separated fields). Unknown commands receive `ERROR_UNKNOWN_COMMAND`. See [Communication Protocol](../../../../docs/protocol.md).
+The server uses the custom text-based protocol of the project (UTF-8, newline-delimited messages, pipe-separated fields). Unknown commands receive `ERROR_UNKNOWN_COMMAND`. See [Communication Protocol](../../../../../docs/protocol.md).
 
 ## 4. Data Persistence
 
@@ -66,7 +66,7 @@ The server uses a hybrid persistence model.
 
 Acquisition statuses: `ACTIVE`, `COMPLETED`, `INTERRUPTED`.
 
-The database and the recording files must be kept together. Data is preserved across restarts if the same database file is used. See the [Database ER Diagram](../../../../docs/diagrams/Database%20ER%20Diagram.png).
+The database and the recording files must be kept together. Data is preserved across restarts if the same database file is used. See the [Database ER Diagram](../../../../../docs/diagrams/Database%20ER%20Diagram.png).
 
 ## 5. Requirements
 
@@ -127,7 +127,7 @@ Wherever possible, wait for active acquisitions to finish; forcing a shutdown ca
 
 Use `localhost` for the clients when everything runs on the same computer; otherwise clients must use the IP address of the computer running the server.
 
-Full instructions and troubleshooting: [Administrator User Manual](docs/admin-user-manual.md).
+Full instructions and troubleshooting: [Administrator User Manual](admin-user-manual.md).
 
 ## 7. Handling of Interruptions
 
@@ -167,7 +167,7 @@ Run them from IntelliJ IDEA (right-click `src/test/java` → *Run Tests*) or, if
 mvn test
 ```
 
-Results of the automated and acceptance tests are documented in [Test Evidence](../../../../docs/test-evidence.md). Run the full suite again before submission to confirm the final state of the repository.
+Results of the automated and acceptance tests are documented in [Test Evidence](../../../../../docs/test-evidence.md). Run the full suite again before submission to confirm the final state of the repository.
 
 ## 10. Current Limitations
 

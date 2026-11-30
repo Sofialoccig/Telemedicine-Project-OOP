@@ -47,7 +47,7 @@ The applications use a custom text-based protocol over TCP:
 
 Clinical notes are limited to 500 characters and cannot contain `|` or `;`, since they are protocol delimiters.
 
-The complete specification is available in [Communication Protocol](../../../../docs/protocol.md).
+The complete specification is available in [Communication Protocol](../../../../../docs/protocol.md).
 
 ## 4. Data Reviewed by the Doctor
 
@@ -59,7 +59,7 @@ The complete specification is available in [Communication Protocol](../../../../
 
 ### Live monitoring
 
-`DoctorGUI` requests the active recording of the selected patient every 2 seconds and displays up to the latest 500 samples per signal. If the patient has no active acquisition, the application waits. Stopping live monitoring does not interrupt the patient's acquisition. See the [Signal Justification](../../../../docs/signal-justification.md).
+`DoctorGUI` requests the active recording of the selected patient every 2 seconds and displays up to the latest 500 samples per signal. If the patient has no active acquisition, the application waits. Stopping live monitoring does not interrupt the patient's acquisition. See the [Signal Justification](../../../../../docs/signal-justification.md).
 
 ## 5. Requirements
 
@@ -82,7 +82,7 @@ The complete specification is available in [Communication Protocol](../../../../
 
 ## 6. How to Run
 
-The Hospital Server must be running first (run `server.ServerGUI` or `server.HospitalServer`; see the [Administrator Manual](../../../../docs/administrator-manual.md)).
+The Hospital Server must be running first (run `server.ServerGUI` or `server.HospitalServer`; see the [Administrator Manual](../../../../../docs/administrator-manual.md)).
 
 | Interface | Main class | Port |
 |---|---|---|
@@ -102,7 +102,7 @@ The Hospital Server must be running first (run `server.ServerGUI` or `server.Hos
 
 **Doctor Console** — run `doctor.DoctorApp`, connect, log in and select a patient. Menu: 1 view symptoms, 2 view monitoring sessions, 3 view the signal of a session, 4 view notes, 5 add a note, 0 back. It does not provide graphical live monitoring.
 
-Full instructions and troubleshooting: [Doctor User Manual](docs/doctor-user-manual.md).
+Full instructions and troubleshooting: [Doctor User Manual](doctor-user-manual.md).
 
 ## 7. Module Structure
 
@@ -133,7 +133,7 @@ Run them from IntelliJ IDEA (right-click `src/test/java` → *Run Tests*) or, if
 mvn test
 ```
 
-Results of the automated and acceptance tests are documented in [Test Evidence](../../../../docs/test-evidence.md). Run the full suite again before submission to confirm the final state of the repository.
+Results of the automated and acceptance tests are documented in [Test Evidence](../../../../../docs/test-evidence.md). Run the full suite again before submission to confirm the final state of the repository.
 
 ## 9. Current Limitations
 

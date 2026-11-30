@@ -51,7 +51,7 @@ The applications use a custom text-based protocol over TCP:
 
 Patient credentials cannot be empty and cannot contain the `|` character or control characters.
 
-The complete specification is available in [Communication Protocol](../../../../docs/protocol.md).
+The complete specification is available in [Communication Protocol](../../../../../docs/protocol.md).
 
 ## 4. Physiological Signal Acquisition
 
@@ -67,7 +67,7 @@ The complete specification is available in [Communication Protocol](../../../../
 
 The `BitalinoManager` class manages device discovery, connection, acquisition, channel extraction and disconnection. The BITalino port can be entered in `PatientGUI`; if the port field is empty, the application requests automatic device detection (which depends on device availability and operating system configuration).
 
-ECG and EMG are sent to the server in separate `SIGNAL_DATA` messages. For further information, see the [Signal Justification](../../../../docs/signal-justification.md).
+ECG and EMG are sent to the server in separate `SIGNAL_DATA` messages. For further information, see the [Signal Justification](../../../../../docs/signal-justification.md).
 
 ## 5. Requirements
 
@@ -96,7 +96,7 @@ ECG and EMG are sent to the server in separate `SIGNAL_DATA` messages. For furth
 
 ## 6. How to Run
 
-The Hospital Server must be running first (run `server.ServerGUI` or `server.HospitalServer`; see the [Administrator Manual](../../../../docs/administrator-manual.md)).
+The Hospital Server must be running first (run `server.ServerGUI` or `server.HospitalServer`; see the [Administrator Manual](../../../../../docs/administrator-manual.md)).
 
 | Interface | Main class | Port |
 |---|---|---|
@@ -118,7 +118,7 @@ The Hospital Server must be running first (run `server.ServerGUI` or `server.Hos
 
 If the server connection is lost, the application notifies the patient, returns to the authentication screen and the patient must log in again (manual reconnection). An interrupted acquisition is not resumed automatically.
 
-Full instructions and troubleshooting: [Patient User Manual](docs/patient-user-manual.md).
+Full instructions and troubleshooting: [Patient User Manual](patient-user-manual.md).
 
 ## 7. Module Structure
 
@@ -155,7 +155,7 @@ Run them from IntelliJ IDEA (right-click `src/test/java` → *Run Tests*) or, if
 mvn test
 ```
 
-Results of the automated and acceptance tests are documented in [Test Evidence](../../../../docs/test-evidence.md). Run the full suite again before submission to confirm the final state of the repository.
+Results of the automated and acceptance tests are documented in [Test Evidence](../../../../../docs/test-evidence.md). Run the full suite again before submission to confirm the final state of the repository.
 
 Physical BITalino testing has also been performed by members of the project team.
 
