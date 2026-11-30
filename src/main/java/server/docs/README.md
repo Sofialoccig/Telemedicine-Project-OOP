@@ -159,7 +159,6 @@ Automated JUnit 5 tests related to the server:
 
 - `server/network/PatientHandlerTest.java` — server-side validation: symptoms without login or malformed, signal start, invalid signal data and unexpected disconnection during an acquisition.
 - `MultiplePatientsTest.java` — concurrent patient connections.
-- `SymptomsTest.java` — symptom handling (`server.models.symptoms`).
 
 Run them from IntelliJ IDEA (right-click `src/test/java` → *Run Tests*) or, if Maven is available, with:
 

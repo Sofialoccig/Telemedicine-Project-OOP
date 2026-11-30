@@ -59,7 +59,7 @@ If the administrator has configured a different patient communication port, ente
 
 The Hospital Server must be running before attempting to register or log in.
 
-![img.png](img.png)
+![img.png](images/img.png)
 
 ### 4.2. Patient Registration
 
@@ -98,7 +98,7 @@ To log in:
 
 If authentication fails, verify that the credentials are correct and that the Hospital Server is available.
 
-![img_1.png](img_1.png)
+![img_1.png](images/img_1.png)
 
 ### 4.4. Symptom Reporting
 
@@ -117,7 +117,7 @@ Authorized doctors can subsequently review these submissions through the Doctor 
 
 Symptom reporting does not require an active physiological acquisition or a connected BITalino device.
 
-![img_2.png](img_2.png)
+![img_2.png](images/img_2.png)
 
 ### 4.5. BITalino Configuration
 
@@ -137,7 +137,7 @@ The actual port depends on the computer and Bluetooth configuration.
 
 Ensure that no other application is using the same communication port.
 
-![img_3.png](img_3.png)
+![img_3.png](images/img_3.png)
 
 ### 4.6. Starting a Physiological Acquisition
 
@@ -185,7 +185,7 @@ During an acquisition:
 
 Authorized doctors may remotely monitor the physiological signals through the Doctor Application while the acquisition is active.
 
-![img_4.png](img_4.png)
+![img_4.png](images/img_4.png)
 
 ### 4.8. Stopping a Physiological Acquisition
 
@@ -219,7 +219,7 @@ To reconnect:
 
 Reconnection does not automatically resume an interrupted acquisition.
 
-![img_5.png](img_5.png)
+![img_5.png](images/img_5.png)
 
 ### 4.10. Disconnection
 
@@ -258,7 +258,7 @@ Follow the instructions displayed in the console to select the desired functiona
 
 Unlike the graphical interface, the console application does not provide graphical real-time signal visualization.
 
-![img_7.png](img_7.png)
+![img_7.png](images/img_7.png)
 
 ## 6. Troubleshooting
 

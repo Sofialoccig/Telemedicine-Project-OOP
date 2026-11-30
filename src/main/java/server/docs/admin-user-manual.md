@@ -57,7 +57,7 @@ If the variable is missing or empty, the server reports a configuration error an
 
 The administrator password must not be included directly in the source code or committed to the Git repository.
 
-![img.png](img.png)
+![img.png](images/img.png)
 
 ## 3. Starting the Application
 
@@ -98,9 +98,9 @@ Once the server is running, patients and doctors can connect using their respect
 
 The graphical interface displays the server status, the number of active connections, the communication port configuration and the server activity log.
 
-![img_1.png](img_1.png)
+![img_1.png](images/img_1.png)
 
-![img_2.png](img_2.png)
+![img_2.png](images/img_2.png)
 
 ### 4.2. Monitoring Client Connections
 
@@ -136,9 +136,9 @@ Once the account has been created, the doctor can authenticate using either `Doc
 
 Doctor credentials should only be provided to the intended authorized user.
 
-![img_3.png](img_3.png)
+![img_3.png](images/img_3.png)
 
-![img_4.png](img_4.png)
+![img_4.png](images/img_4.png)
 
 ### 4.4. Monitoring Server Activity
 
@@ -162,7 +162,7 @@ Relevant events include:
 
 The activity log is useful for monitoring system behavior, troubleshooting communication problems and identifying unexpected interruptions.
 
-![img_5.png](img_5.png)
+![img_5.png](images/img_5.png)
 
 ### 4.5. Database and Physiological Storage
 
@@ -241,9 +241,9 @@ Whenever possible, patients should finish their physiological acquisitions and a
 
 Forcing a shutdown while physiological acquisitions are active may interrupt recordings.
 
-![img_6.png](img_6.png)
+![img_6.png](images/img_6.png)
 
-![img_8.png](img_8.png)
+![img_8.png](images/img_8.png)
 
 ## 5. Console Application
 
@@ -300,7 +300,7 @@ If shutdown is cancelled, the Hospital Server remains operational.
 
 If shutdown is confirmed, the listening server sockets are closed and the server application terminates.
 
-![img_9.png](img_9.png)
+![img_9.png](images/img_9.png)
 
 ## 6. Troubleshooting
 

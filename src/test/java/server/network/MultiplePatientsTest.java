@@ -1,20 +1,19 @@
+package server.network;
 
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
-
 import server.HospitalServer;
 import server.database.DatabaseManager;
 import server.models.Patient;
-import server.network.PatientHandler;
 
 import java.io.*;
-import java.net.Socket;
 import java.net.ServerSocket;
-import java.nio.file.Path;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;

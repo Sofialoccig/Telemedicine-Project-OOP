@@ -54,7 +54,7 @@ If the administrator has configured a different doctor communication port, enter
 
 Doctor accounts must be created by the system administrator. Doctors cannot register themselves through the application.
 
-![img.png](img.png)
+![img.png](images/img.png)
 
 ### 4.2. Patient Selection
 
@@ -70,7 +70,7 @@ The application retrieves the patient's available symptoms, physiological acquis
 
 If a patient is not displayed in the dropdown menu, click **Refresh List** to update the list of registered patients.
 
-![img_1.png](img_1.png)
+![img_1.png](images/img_1.png)
 
 ### 4.3. Reviewing Patient Symptoms
 
@@ -87,7 +87,7 @@ Each symptom submission is associated with a timestamp.
 
 The doctor can review previous submissions without modifying the original information provided by the patient.
 
-![img_2.png](img_2.png)
+![img_2.png](images/img_2.png)
 
 ### 4.4. Reviewing Physiological Acquisition History
 
@@ -112,7 +112,7 @@ A patient monitoring session may contain multiple physiological acquisitions.
 
 The acquisition identifier is different from the monitoring session identifier, although acquisition records may be displayed using the label Session in the graphical interface.
 
-![img_3.png](img_3.png)
+![img_3.png](images/img_3.png)
 
 ### 4.5. Clinical Notes
 
@@ -129,7 +129,7 @@ Clinical notes are stored by the Hospital Server and can be retrieved during sub
 
 Notes must comply with the application's length and character restrictions.
 
-![img_4.png](img_4.png)
+![img_4.png](images/img_4.png)
 
 ### 4.6. Live Physiological Monitoring
 
@@ -158,7 +158,7 @@ Since the patient transmits samples in blocks of approximately five seconds, new
 
 If the selected patient has no active acquisition, the application remains in a waiting state.
 
-![img_5.png](img_5.png)
+![img_5.png](images/img_5.png)
 
 ### 4.7. Stopping Live Monitoring
 
@@ -209,11 +209,11 @@ Unlike the graphical interface, the console application does not provide graphic
 
 Follow the displayed instructions to return to the previous menu or exit the application.
 
-![img_6.png](img_6.png)
+![img_6.png](images/img_6.png)
 
-![img_7.png](img_7.png)
+![img_7.png](images/img_7.png)
 
-![img_8.png](img_8.png)
+![img_8.png](images/img_8.png)
 
 ## 6. Troubleshooting
 
