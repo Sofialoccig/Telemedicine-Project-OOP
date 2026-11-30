@@ -78,4 +78,4 @@ It is not intended to diagnose OSA automatically, recommend treatment or support
 
 Only synthetic or appropriately anonymized data should be used. Volunteer recordings must respect consent and data protection requirements.
 
-The implementation status and acceptance test results are documented in [expected-functionality.md](expected-functionality.md) and [test-evidence.md](test-evidence.md).
+The implementation status and acceptance test results are documented in [expected-functionality.md](expected-functionality.md) and [test-evidence.md](../testing/test-evidence.md).

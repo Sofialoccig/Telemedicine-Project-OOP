@@ -132,7 +132,7 @@ ECG and EMG samples are transmitted to the Hospital
 Server during acquisition.
 
 For further information, see the
-[Signal Justification](docs/signal-justification.md).
+[Signal Justification](docs/technical/signal-justification.md).
 
 ## 6. Communication Protocol
 
@@ -150,7 +150,7 @@ The protocol uses:
 - Error detection and handling.
 
 The complete protocol specification is available in
-[Communication Protocol](docs/protocol.md).
+[Communication Protocol](docs/technical/protocol.md).
 
 ## 7. Data Persistence
 
@@ -376,19 +376,19 @@ members of the project team.
 
 Detailed test scenarios, expected results, observed
 results and limitations are available in
-[Test Evidence](docs/test-evidence.md).
+[Test Evidence](docs/testing/test-evidence.md).
 
 ## 12. Documentation
 
 | Document | Description |
 |---|---|
-| [Project Goals](docs/project-goals.md) | Project objectives and clinical context |
-| [Expected Functionality](docs/expected-functionality.md) | System requirements and functionality |
-| [Signal Justification](docs/signal-justification.md) | ECG and EMG selection and configuration |
-| [Communication Protocol](docs/protocol.md) | Network messages and communication rules |
-| [User Manual](docs/user-manual.md) | Patient and doctor application instructions |
-| [Administrator Manual](docs/administrator-manual.md) | Server configuration and administration |
-| [Test Evidence](docs/test-evidence.md) | Automated and acceptance testing |
+| [Project Goals](docs/technical/project-goals.md) | Project objectives and clinical context |
+| [Expected Functionality](docs/technical/expected-functionality.md) | System requirements and functionality |
+| [Signal Justification](docs/technical/signal-justification.md) | ECG and EMG selection and configuration |
+| [Communication Protocol](docs/technical/protocol.md) | Network messages and communication rules |
+| [User Manual](docs/manuals/user-manual.md) | Patient and doctor application instructions |
+| [Administrator Manual](docs/manuals/administrator-manual.md) | Server configuration and administration |
+| [Test Evidence](docs/testing/test-evidence.md) | Automated and acceptance testing |
 
 ### Technical Diagrams
 
