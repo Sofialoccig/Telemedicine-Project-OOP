@@ -33,6 +33,7 @@ class PatientTest {
      */
     @Test
     void testInvalidUsername() {
+
         assertThrows(IllegalArgumentException.class,
                 () -> new Patient(null));
 
@@ -43,13 +44,13 @@ class PatientTest {
                 () -> new Patient("   "));
 
         assertThrows(IllegalArgumentException.class,
-                () -> new Patient("Patient 1"));
-
-        assertThrows(IllegalArgumentException.class,
                 () -> new Patient("Patient|1"));
 
         assertThrows(IllegalArgumentException.class,
                 () -> new Patient("\tPatient1"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new Patient("Patient\n1"));
     }
 
     /**
@@ -121,5 +122,27 @@ class PatientTest {
         Patient patient = new Patient("Patient1");
 
         assertEquals("Patient1", patient.toString());
+    }
+
+    /**
+     * Verifies that usernames containing spaces are accepted.
+     */
+    @Test
+    void testUsernameWithSpaces() {
+
+        Patient patient = new Patient("Patient 1");
+
+        assertEquals("Patient 1", patient.getUsername());
+    }
+
+    /**
+     * Verifies that leading and trailing spaces are removed.
+     */
+    @Test
+    void testUsernameNormalization() {
+
+        Patient patient = new Patient("  Patient1  ");
+
+        assertEquals("Patient1", patient.getUsername());
     }
 }

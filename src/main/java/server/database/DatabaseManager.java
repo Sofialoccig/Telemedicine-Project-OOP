@@ -16,22 +16,48 @@ import server.models.Patient;
 import server.models.Doctor;
 import server.models.symptoms.Symptoms;
 
-//This is for managing the database, here info of symptons, signs and
-// date of patients will be stored, and we can add users as well
-// with password for every registered patient
+/**
+ * Manages SQLite persistence for patients, doctors,
+ * monitoring sessions, symptoms, physiological acquisitions
+ * and clinical notes.
+ *
+ * Supports a configurable database URL to allow isolated
+ * and reproducible integration testing.
+ */
 public class DatabaseManager {
-    private static final String URL = "jdbc:sqlite:telemedicine.db";
+    /**
+     * Default database URL used when no custom database is configured.
+     */
+    private static final String DEFAULT_URL =
+            "jdbc:sqlite:telemedicine.db";
 
+    /**
+     * Opens a connection to the configured SQLite database.
+     * Uses the default database when no custom URL is specified.
+     * Enables foreign key constraints and configures a timeout
+     * for concurrent database operations.
+     *
+     * @return an open database connection
+     * @throws SQLException if the connection cannot be established
+     */
     public static Connection connect() throws SQLException {
 
-        Connection connection = DriverManager.getConnection(URL);
+        String url = System.getProperty(
+                "telemedicine.database.url", DEFAULT_URL);
+
+        Connection connection = DriverManager.getConnection(url);
 
         try (Statement statement = connection.createStatement()) {
             statement.execute("PRAGMA foreign_keys = ON");
+            statement.execute("PRAGMA busy_timeout = 10000");
+        } catch (SQLException e) {
+            connection.close();
+            throw e;
         }
 
         return connection;
     }
+
     /**
      * Creates the tables of the database if they do not exist yet: patients, sessions, symptoms,
      * acquisitions, doctors and notes. The tables are related by foreign keys: each session

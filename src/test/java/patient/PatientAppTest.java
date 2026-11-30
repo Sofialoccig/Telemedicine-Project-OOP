@@ -56,13 +56,13 @@ class PatientAppTest {
     }
 
     /**
-     * Verifies that usernames containing spaces are rejected.
+     * Verifies that usernames containing spaces are accepted.
      */
     @Test
-    void usernameWithSpacesIsRejected() {
-        assertEquals(
-                "Invalid username",
-                PatientApp.validateCredentials("ana lopez", "Clave1"));
+    void usernameWithSpacesIsAccepted() {
+
+        assertNull(PatientApp.validateCredentials(
+                "ana lopez", "Clave1"));
     }
 
     /**

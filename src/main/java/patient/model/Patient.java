@@ -18,19 +18,24 @@ public final class Patient {
     /**
      * Creates a patient with the specified username.
      *
+     * Usernames may contain spaces. Leading and trailing
+     * spaces are removed before storing the username.
+     *
      * @param username unique identifier of the patient
      * @throws IllegalArgumentException if the username is null,
-     *         blank, contains whitespace or contains the protocol delimiter
+     *         blank, contains control characters or the protocol delimiter
      */
     public Patient(String username) {
 
-        if (username == null || username.isBlank()
-                || username.contains("|"))
-                 {
+        if (username == null
+                || username.isBlank()
+                || username.contains("|")
+                || username.chars().anyMatch(Character::isISOControl)) {
+
             throw new IllegalArgumentException("Invalid username");
         }
 
-        this.username=username.trim();
+        this.username = username.trim();
     }
 
     /**

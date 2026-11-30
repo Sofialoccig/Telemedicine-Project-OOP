@@ -1,9 +1,10 @@
+
 # Home Telemonitoring System for Patients with Obstructive Sleep Apnea (OSA)
 
 ## Telemedicine Project
 
-Universidad CEU San Pablo
-Biomedical Engineering
+Universidad CEU San Pablo  
+Biomedical Engineering  
 Academic Year 2026–2027
 
 ### Team — Group 6
@@ -15,18 +16,13 @@ Academic Year 2026–2027
 
 ## 1. Project Overview
 
-This project is a Java-based telemedicine system designed
-for the remote monitoring of patients with Obstructive
-Sleep Apnea (OSA).
+This project is a Java-based telemedicine system designed for the remote monitoring of patients with Obstructive Sleep Apnea (OSA).
 
-The system combines patient-reported symptoms with
-physiological signals acquired using BITalino.
+The system combines patient-reported symptoms with physiological signals acquired using BITalino.
 
-The information is transmitted to a Hospital Server,
-where it is validated, processed and stored for
-subsequent review by authorized doctors.
+The information is transmitted to a Hospital Server, where it is validated, processed and stored for subsequent review by authorized doctors.
 
-The system consists of three independent applications:
+The system consists of three separately launched applications, currently built from one Maven project:
 
 - Patient Application.
 - Hospital Server.
@@ -34,8 +30,7 @@ The system consists of three independent applications:
 
 Both console-based and graphical interfaces are available.
 
-This project is an educational prototype and is not
-intended for clinical diagnosis or treatment.
+This project is an educational prototype and is not intended for clinical diagnosis or treatment.
 
 ## 2. Main Functionalities
 
@@ -80,19 +75,15 @@ intended for clinical diagnosis or treatment.
 
 ## 3. System Architecture
 
-The system follows a client-server architecture based
-on TCP/IP communication.
+The system follows a client-server architecture based on TCP/IP communication.
 
-The Patient Application communicates with the Hospital
-Server through port 8080.
+The Patient Application communicates with the Hospital Server through port 8080 by default.
 
-The Doctor Application communicates with the Hospital
-Server through port 8081.
+The Doctor Application communicates with the Hospital Server through port 8081 by default.
 
-The Hospital Server manages communication, validation,
-monitoring sessions and persistent storage.
+The Hospital Server manages communication, validation, monitoring sessions and persistent storage.
 
-![System Architecture](docs/diagrams/System%20Architecture%20Diagram.png)
+![System Architecture](docs/diagrams/system-architecture/System_Architecture_Diagram.png)
 
 ## 4. Technologies
 
@@ -111,8 +102,7 @@ monitoring sessions and persistent storage.
 
 ## 5. Physiological Signal Acquisition
 
-The system acquires two physiological signals using
-BITalino:
+The system acquires two physiological signals using BITalino:
 
 | Parameter | Configuration |
 |---|---|
@@ -124,20 +114,15 @@ BITalino:
 | Signal representation | Raw ADC counts |
 | Device communication | Bluetooth |
 
-The BitalinoManager class manages device discovery,
-connection, acquisition, channel extraction and
-disconnection.
+The BitalinoManager class manages device discovery, connection, acquisition, channel extraction and disconnection.
 
-ECG and EMG samples are transmitted to the Hospital
-Server during acquisition.
+ECG and EMG samples are transmitted to the Hospital Server during acquisition.
 
-For further information, see the
-[Signal Justification](docs/technical/signal-justification.md).
+For further information, see the [Signal Justification](docs/technical/signal-justification.md).
 
 ## 6. Communication Protocol
 
-The applications communicate using a custom
-text-based application protocol over TCP.
+The applications communicate using a custom text-based application protocol over TCP.
 
 The protocol uses:
 
@@ -149,8 +134,7 @@ The protocol uses:
 - Acquisition start, data and end commands.
 - Error detection and handling.
 
-The complete protocol specification is available in
-[Communication Protocol](docs/technical/protocol.md).
+The complete protocol specification is available in [Communication Protocol](docs/technical/protocol.md).
 
 ## 7. Data Persistence
 
@@ -171,8 +155,7 @@ The database stores structured information in six tables:
 
 ECG and EMG samples are stored in individual TXT files.
 
-Each physiological acquisition is associated with a
-patient monitoring session.
+Each physiological acquisition is associated with a patient monitoring session.
 
 Acquisition statuses include:
 
@@ -180,7 +163,7 @@ Acquisition statuses include:
 - COMPLETED
 - INTERRUPTED
 
-![Database ER Diagram](docs/diagrams/Database%20ER%20Diagram.png)
+![Database ER Diagram](docs/diagrams/database-er/Database_ER_Diagram.png)
 
 ## 8. Installation and Requirements
 
@@ -200,8 +183,7 @@ Acquisition statuses include:
 | jSerialComm | 2.11.2 |
 | Apache Commons Lang | 3.19.0 |
 
-All dependencies are defined in pom.xml and are
-downloaded automatically by Maven.
+All dependencies are defined in pom.xml and are downloaded automatically by Maven.
 
 ### Hardware Requirements
 
@@ -210,8 +192,7 @@ downloaded automatically by Maven.
 - EMG sensor connected to A1.
 - Bluetooth communication.
 
-BITalino is only required for physical physiological
-signal acquisition.
+BITalino is only required for physical physiological signal acquisition.
 
 ### Opening the Project
 
@@ -223,22 +204,13 @@ signal acquisition.
 6. Configure the administrator password.
 7. Follow the Quick Start instructions.
 
-### Opening the Project
-
-1. Clone or download the GitHub repository.
-2. Open the project in IntelliJ IDEA.
-3. Import it as a Maven project using pom.xml.
-4. Allow Maven to download the required dependencies.
-5. Configure the appropriate Java SDK.
-
 ## 9. Quick Start
 
 ### Step 1 — Configure the Administrator Password
 
-Before starting the Hospital Server, configure the
-following environment variable:
+Before starting the Hospital Server, configure the following environment variable:
 
-TELEMEDICINE_ADMIN_PASSWORD
+`TELEMEDICINE_ADMIN_PASSWORD`
 
 In IntelliJ IDEA:
 
@@ -254,12 +226,11 @@ Do not commit the administrator password to GitHub.
 
 Run the following main class:
 
-server.ServerGUI
+`server.ServerGUI`
 
 Click Start Server.
 
-The server initializes the SQLite database and opens
-the following communication ports:
+The server initializes the SQLite database and opens the following communication ports:
 
 - Patient connections: 8080.
 - Doctor connections: 8081.
@@ -270,18 +241,17 @@ Alternatively, run the console-based HospitalServer.
 
 Run:
 
-patient.PatientGUI
+`patient.PatientGUI`
 
 1. Enter the server IP address and port 8080.
 2. Register a new patient or log in.
 3. Select the corresponding OSA symptoms.
 4. Click Send Symptoms.
-5. Connect BITalino when physiological acquisition
-   is required.
+5. Connect BITalino when physiological acquisition is required.
 6. Start and stop the acquisition.
 7. Disconnect when finished.
 
-Alternatively, run patient.PatientApp.
+Alternatively, run `patient.PatientApp`.
 
 ### Step 4 — Create a Doctor Account
 
@@ -297,7 +267,7 @@ Doctor accounts must be created by the administrator.
 
 Run:
 
-doctor.DoctorGUI
+`doctor.DoctorGUI`
 
 1. Enter the server IP address and port 8081.
 2. Enter the doctor credentials.
@@ -308,7 +278,7 @@ doctor.DoctorGUI
 7. Stop Live Monitoring before finishing the review.
 8. Disconnect.
 
-Alternatively, run doctor.DoctorApp.
+Alternatively, run `doctor.DoctorApp`.
 
 ### Step 6 — Shut Down the Hospital Server
 
@@ -317,8 +287,7 @@ Alternatively, run doctor.DoctorApp.
 3. Review the active client information.
 4. Confirm or cancel shutdown when requested.
 
-For additional instructions, consult the user and
-administrator manuals.
+For additional instructions, consult the user and administrator manuals.
 
 ## 10. Application Entry Points
 
@@ -331,11 +300,9 @@ administrator manuals.
 | Doctor GUI | doctor.DoctorGUI | 8081 |
 | Doctor Console | doctor.DoctorApp | 8081 |
 
-Use localhost when all applications are running on
-the same computer.
+Use localhost when all applications are running on the same computer.
 
-When using different computers, enter the IP address
-of the computer running the Hospital Server.
+When using different computers, enter the IP address of the computer running the Hospital Server.
 
 ## 11. Automated and Acceptance Testing
 
@@ -352,7 +319,7 @@ The project includes automated JUnit tests covering:
 - Unexpected disconnections.
 - Communication error handling.
 
-Latest confirmed complete automated test execution:
+Previously documented automated test execution (not the final revision):
 
 - Date: 26 November 2026.
 - Result: 34/34 tests passed.
@@ -366,17 +333,13 @@ Using IntelliJ IDEA:
 3. Select Run Tests.
 4. Review the test results.
 
-If Maven is installed and available from the terminal,
-the tests can also be executed using:
+If Maven is installed and available from the terminal, the tests can also be executed using:
 
-    mvn test
+    mvn clean test
 
-Physical BITalino testing has also been performed by
-members of the project team.
+Physical BITalino testing has also been performed by members of the project team.
 
-Detailed test scenarios, expected results, observed
-results and limitations are available in
-[Test Evidence](docs/testing/test-evidence.md).
+Detailed test scenarios, expected results, observed results and limitations are available in [Test Evidence](docs/testing/test-evidence.md).
 
 ## 12. Documentation
 
@@ -392,68 +355,96 @@ results and limitations are available in
 
 ### Technical Diagrams
 
-- [System Architecture Diagram](docs/diagrams/System%20Architecture%20Diagram.png)
-- [UML Class Diagram](docs/diagrams/UML%20Class%20Diagram.png)
-- [Database ER Diagram](docs/diagrams/Database%20ER%20Diagram.png)
-- [Physiological Acquisition Sequence Diagram](docs/diagrams/Physiological%20Acquisition%20Sequence%20Diagram.png)
+#### System Architecture
+
+- [System Architecture Diagram](docs/diagrams/system-architecture/System_Architecture_Diagram.png)
+
+#### UML Class Diagrams
+
+- [Formal UML Doctor](docs/diagrams/class-diagrams/Formal_UML_Doctor.png)
+- [Formal UML Patient](docs/diagrams/class-diagrams/Formal_UML_Patient.png)
+- [Formal UML Server](docs/diagrams/class-diagrams/Formal_UML_Server.png)
+- [General Class Diagram](docs/diagrams/class-diagrams/General_Class_Diagram.png)
+
+#### Database ER Diagram
+
+- [Database ER Diagram](docs/diagrams/database-er/Database_ER_Diagram.png)
+
+#### Sequence Diagrams
+
+- [Administrator Server Shutdown Sequence Diagram](docs/diagrams/sequence-diagrams/Administrator_Server_Shutdown_Sequence_Diagram.png)
+- [Doctor Clinical Note Sequence Diagram](docs/diagrams/sequence-diagrams/Doctor_Clinical_Note_Sequence_Diagram.png)
+- [Doctor Login and Patient History Sequence Diagram](docs/diagrams/sequence-diagrams/Doctor_Login_and_Patient_History_Sequence_Diagram.png)
+- [Multiple Patient Connections Sequence Diagram](docs/diagrams/sequence-diagrams/Multiple_Patient_Connections_Sequence_Diagram.png)
+- [Patient Registration and Login Sequence Diagram](docs/diagrams/sequence-diagrams/Patient_Registration_and_Login_Sequence_Diagram.png)
+- [Patient Symptoms Submission Sequence Diagram](docs/diagrams/sequence-diagrams/Patient_Symptoms_Submission_Sequence_Diagram.png)
+- [Physiological Acquisition Sequence Diagram](docs/diagrams/sequence-diagrams/Physiological_Acquisition_Sequence_Diagram.png)
+- [Real Time Monitoring Sequence Diagram](docs/diagrams/sequence-diagrams/Real_Time_Monitoring_Sequence_Diagram.png)
+
+#### Use Case Diagrams
+
+- [Administrator Use Case Diagram](docs/diagrams/use-case-diagrams/Administrator_Use_Case_Diagram.png)
+- [Doctor Use Case Diagram](docs/diagrams/use-case-diagrams/Doctor_Use_Case_Diagram.png)
+- [General Use Case Diagram](docs/diagrams/use-case-diagrams/General_Use_Case_Diagram.png)
+- [Patient Use Case Diagram](docs/diagrams/use-case-diagrams/Patient_Use_Case_Diagram.png)
 
 ## 13. Project Structure
 
-    Telemedicine-Project/
-    ├── README.md
-    ├── pom.xml
-    ├── .gitignore
-    ├── docs/
-    │   ├── diagrams/
-    │   ├── project-goals.md
-    │   ├── expected-functionality.md
-    │   ├── signal-justification.md
-    │   ├── protocol.md
-    │   ├── user-manual.md
-    │   ├── administrator-manual.md
-    │   └── test-evidence.md
-    └── src/
-        ├── main/java/
-        │   ├── ceu/biolab/
-        │   ├── patient/
-        │   ├── server/
-        │   └── doctor/
-        └── test/java/
+```text
+Telemedicine-Project-OOP/
+├── README.md
+├── pom.xml
+├── .gitignore
+├── docs/
+│   ├── diagrams/
+│   │   ├── class-diagrams/
+│   │   ├── database-er/
+│   │   ├── sequence-diagrams/
+│   │   ├── system-architecture/
+│   │   └── use-case-diagrams/
+│   ├── manuals/
+│   │   ├── user-manual.md
+│   │   └── administrator-manual.md
+│   ├── technical/
+│   │   ├── project-goals.md
+│   │   ├── expected-functionality.md
+│   │   ├── signal-justification.md
+│   │   └── protocol.md
+│   └── testing/
+│       └── test-evidence.md
+└── src/
+    ├── main/java/
+    │   ├── ceu/biolab/
+    │   ├── patient/
+    │   ├── server/
+    │   └── doctor/
+    └── test/java/
+```
 
 ## 14. Current Limitations
 
 - The system is an educational prototype.
 - Physiological signals are stored as raw ADC counts.
-- The sampling frequency limits the physiological
-  frequency content that can be represented.
+- The sampling frequency limits the physiological frequency content that can be represented.
 - Real-time physician monitoring uses periodic polling.
 - TCP communication is not encrypted using TLS.
 - Password storage requires further security improvements.
-- Physical acquisition depends on BITalino availability
-  and Bluetooth communication.
+- Physical acquisition depends on BITalino availability and Bluetooth communication.
 - Some acquisition errors require manual intervention.
 - The system does not automatically diagnose OSA.
 
 ## 15. Data Protection
 
-Only synthetic or appropriately anonymized data should
-be used during testing and demonstrations.
+Only synthetic or appropriately anonymized data should be used during testing and demonstrations.
 
-Volunteer physiological recordings require appropriate
-consent.
+Volunteer physiological recordings require appropriate consent.
 
-Administrator credentials, personal information and
-private physiological recordings must not be committed
-to the public repository.
+Administrator credentials, personal information and private physiological recordings must not be committed to the repository.
 
 ## 16. Project Status
 
 Final submission: 1 December 2026.
 
-The project includes patient, hospital server and doctor
-applications, physiological acquisition, persistent
-storage, concurrent communication, graphical interfaces
-and automated testing.
+The project includes patient, hospital server and doctor applications, physiological acquisition, persistent storage, concurrent communication, graphical interfaces and automated testing.
 
-Final verification and documentation review are being
-completed before submission.
+Final verification and documentation review are being completed before submission.

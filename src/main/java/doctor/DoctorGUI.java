@@ -1,3 +1,4 @@
+
 package doctor;
 
 import doctor.network.DoctorClient;
@@ -15,7 +16,11 @@ import doctor.model.Patient;
 import doctor.model.symptoms.SymptomType;
 import doctor.model.symptoms.Symptoms;
 
-
+/**
+ * Graphical doctor portal for authentication, patient history, clinical notes
+ * and periodic monitoring of active ECG and EMG acquisitions.
+ * Uses a DoctorClient to communicate with the hospital server.
+ */
 public class DoctorGUI extends JFrame {
 
     private final DoctorClient client = new DoctorClient();
@@ -51,6 +56,9 @@ public class DoctorGUI extends JFrame {
     private JTextField noteField;
     private JButton addNoteButton;
 
+    /**
+     * Creates the doctor portal and initializes its login and dashboard views.
+     */
     public DoctorGUI() {
         setTitle("Telemedicine System - Doctor Portal");
         setSize(740, 760);
@@ -75,6 +83,11 @@ public class DoctorGUI extends JFrame {
         cardLayout.show(mainPanel, "LOGIN");
     }
 
+    /**
+     * Builds the server connection and doctor authentication form.
+     *
+     * @return the login panel
+     */
     private JPanel buildLoginPanel() {
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setBorder(new EmptyBorder(20, 30, 20, 30));
@@ -123,6 +136,11 @@ public class DoctorGUI extends JFrame {
         return panel;
     }
 
+    /**
+     * Builds the patient selector, live signal graphs and clinical records view.
+     *
+     * @return the dashboard panel
+     */
     private JPanel buildDashboardPanel() {
         JPanel container = new JPanel(new BorderLayout(10, 10));
         container.setBorder(new EmptyBorder(12, 16, 12, 16));
@@ -213,6 +231,10 @@ public class DoctorGUI extends JFrame {
         return container;
     }
 
+    /**
+     * Validates the username and port, then attempts authentication
+     * in a background thread.
+     */
     private void handleLogin() {
         String ip = ipField.getText().trim();
         String user = usernameField.getText().trim();
@@ -262,6 +284,11 @@ public class DoctorGUI extends JFrame {
         }).start();
     }
 
+    /**
+     * Retrieves the registered patients from the hospital server
+     * and updates the patient selection component.
+     * Loads the history of the selected patient when the list is not empty.
+     */
     private void loadPatients() {
         new Thread(() -> {
             try {
@@ -282,6 +309,11 @@ public class DoctorGUI extends JFrame {
         }).start();
     }
 
+    /**
+     * Retrieves the selected patient's symptoms, physiological acquisition
+     * records and clinical notes from the hospital server.
+     * Formats the retrieved information and displays it in the records area.
+     */
     private void loadPatientHistory() {
         Patient selected = (Patient) patientCombo.getSelectedItem();
         if (selected == null) return;
@@ -345,6 +377,10 @@ public class DoctorGUI extends JFrame {
         }).start();
     }
 
+    /**
+     * Submits a clinical note for the selected patient
+     * and refreshes the patient history.
+     */
     private void handleAddNote() {
         Patient selected = (Patient) patientCombo.getSelectedItem();
         if (selected == null) return;
@@ -367,6 +403,10 @@ public class DoctorGUI extends JFrame {
         }).start();
     }
 
+    /**
+     * Starts polling the selected patient every two seconds
+     * and updates the monitoring controls.
+     */
     private void startLiveMonitoring() {
         Patient selected = (Patient) patientCombo.getSelectedItem();
         if (selected == null) {
@@ -374,7 +414,6 @@ public class DoctorGUI extends JFrame {
             return;
         }
         String patient = selected.getUsername();
-
 
         startLiveButton.setEnabled(false);
         stopLiveButton.setEnabled(true);
@@ -389,6 +428,12 @@ public class DoctorGUI extends JFrame {
         liveTimer.start();
     }
 
+    /**
+     * Requests the active recording and displays up to
+     * the latest 500 samples per signal.
+     *
+     * @param patient username of the monitored patient
+     */
     private void fetchLiveSignal(String patient) {
         new Thread(() -> {
             try {
@@ -420,6 +465,13 @@ public class DoctorGUI extends JFrame {
         }).start();
     }
 
+    /**
+     * Copies the most recent samples into a primitive array.
+     *
+     * @param list source samples
+     * @param maxPoints maximum number of samples to copy (non-negative)
+     * @return an array containing the most recent samples in their original order
+     */
     private double[] tailArray(List<Double> list, int maxPoints) {
         int start = Math.max(0, list.size() - maxPoints);
         int len = list.size() - start;
@@ -430,6 +482,9 @@ public class DoctorGUI extends JFrame {
         return arr;
     }
 
+    /**
+     * Stops the polling timer and restores the inactive monitoring controls.
+     */
     private void stopLiveMonitoring() {
         if (liveTimer != null) {
             liveTimer.stop();
@@ -441,6 +496,9 @@ public class DoctorGUI extends JFrame {
         liveStatusLabel.setText("Status: Inactive");
     }
 
+    /**
+     * Stops monitoring, disconnects the client and returns to the login view.
+     */
     private void handleDisconnect() {
         stopLiveMonitoring();
         disconnectSafely();
@@ -451,6 +509,10 @@ public class DoctorGUI extends JFrame {
         cardLayout.show(mainPanel, "LOGIN");
     }
 
+    /**
+     * Attempts to disconnect an active client
+     * and resets the local connection flag.
+     */
     private void disconnectSafely() {
         if (connected) {
             try {
@@ -461,11 +523,22 @@ public class DoctorGUI extends JFrame {
         }
     }
 
+    /**
+     * Swing component that draws a signal waveform
+     * using automatic amplitude scaling.
+     */
     private static class SignalGraphPanel extends JPanel {
+
         private final String title;
         private final Color lineColor;
         private double[] samples = new double[0];
 
+        /**
+         * Creates a graph panel with the specified title and waveform color.
+         *
+         * @param title graph title
+         * @param lineColor waveform color
+         */
         public SignalGraphPanel(String title, Color lineColor) {
             this.title = title;
             this.lineColor = lineColor;
@@ -474,17 +547,32 @@ public class DoctorGUI extends JFrame {
             setBorder(BorderFactory.createLineBorder(Color.LIGHT_GRAY));
         }
 
+        /**
+         * Copies the supplied samples and requests a repaint.
+         * Null input is ignored.
+         *
+         * @param newSamples samples to display
+         */
         public void updateData(double[] newSamples) {
             if (newSamples == null) return;
             this.samples = newSamples.clone();
             repaint();
         }
 
+        /**
+         * Removes the displayed samples and requests a repaint.
+         */
         public void clear() {
             this.samples = new double[0];
             repaint();
         }
 
+        /**
+         * Draws the title, reference line and waveform,
+         * or a waiting message if data is insufficient.
+         *
+         * @param g graphics context supplied by Swing
+         */
         @Override
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
@@ -535,6 +623,12 @@ public class DoctorGUI extends JFrame {
         }
     }
 
+    /**
+     * Configures English interface labels and launches the doctor portal
+     * on the Swing event dispatch thread.
+     *
+     * @param args command-line arguments (unused)
+     */
     public static void main(String[] args) {
         Locale.setDefault(Locale.ENGLISH);
         JComponent.setDefaultLocale(Locale.ENGLISH);
@@ -546,3 +640,4 @@ public class DoctorGUI extends JFrame {
         SwingUtilities.invokeLater(() -> new DoctorGUI().setVisible(true));
     }
 }
+
